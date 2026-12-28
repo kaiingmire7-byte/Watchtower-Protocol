@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Watchtower Protocol: From Blüdhaven to the Watchtower</title>
+  <style>
+    :root {
+      --bg: #071226;
+      --panel: #0d1d3a;
+      --panel-alt: #12264a;
+      --blue: #0074e8;
+      --yellow: #facc15;
+      --red: #dc2626;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --border: #1e3a6e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      max-width: 520px;
+      margin: 0 auto;
+      border-left: 2px solid var(--border);
+      border-right: 2px solid var(--border);
+    }
+
+    /* TOP HUD */
+    .hud {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(7, 18, 38, 0.96);
+      border-bottom: 2px solid var(--blue);
+      padding: 10px 12px 8px;
+      backdrop-filter: blur(6px);
+    }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .brand {
+      font-weight: 900;
+      font-size: 0.85rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--yellow);
+    }
+    .hud-actions { display: flex; gap: 6px; }
+    .pill-btn {
+      background: var(--panel-alt);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: var(--blue); border-color: var(--blue); }
+
+    .vitals {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      font-size: 0.72rem;
+    }
+    .vital-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 6px;
+      text-align: center;
+    }
+    .vital-label { color: var(--muted); font-size: 0.62rem; text-transform: uppercase; }
+    .vital-val { font-weight: 800; font-size: 0.82rem; margin-top: 1px; }
+    .hp-val { color: #f87171; }
+    .trust-val { color: #60a5fa; }
+    .bond-val { color: var(--yellow); }
+
+    /* MAIN CONTENT */
+    main {
+      flex: 1;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 28px;
+    }
+
+    /* PANEL ART SLOT */
+    .art-panel {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: linear-gradient(135deg, #0b1b36 0%, #102b57 100%);
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      box-shadow: 0 4px 0 #020814;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      padding: 10px;
+    }
+    .art-panel img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .art-tag {
+      position: relative;
+      z-index: 2;
+      background: var(--yellow);
+      color: #071226;
+      font-weight: 900;
+      font-size: 0.68rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border: 2px solid #071226;
+      box-shadow: 2px 2px 0 #071226;
+    }
+    .art-placeholder-note {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+      border: 1px dashed rgba(248, 250, 252, 0.25);
+      margin: 8px;
+      border-radius: 4px;
+    }
+
+    /* SCENE CARD */
+    .scene-card {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .scene-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+    .narrative {
+      font-size: 0.94rem;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    /* DIALOGUE BLOCK */
+    .dialogue-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: var(--panel-alt);
+      border-left: 4px solid var(--blue);
+      padding: 10px;
+      border-radius: 0 6px 6px 0;
+    }
+    .dialogue-row.batman { border-left-color: #94a3b8; }
+    .dialogue-row.nightwing { border-left-color: #0074e8; }
+    .dialogue-row.marcus { border-left-color: var(--yellow); }
+
+    .portrait {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border-radius: 6px;
+      border: 2px solid var(--ink);
+      background: #071226;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 0.78rem;
+      color: var(--yellow);
+    }
+    .speaker-name {
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+      color: var(--yellow);
+    }
+    .dialogue-row.nightwing .speaker-name { color: #60a5fa; }
+    .dialogue-row.batman .speaker-name { color: #cbd5e1; }
+    .dialogue-text { font-size: 0.91rem; line-height: 1.45; color: var(--ink); }
+    .stage-dir { color: var(--muted); font-style: italic; font-size: 0.85rem; }
+
+    /* ROLL RESULT BANNER */
+    .roll-banner {
+      background: #091830;
+      border: 2px solid var(--yellow);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      display: none;
+    }
+    .roll-banner.show { display: block; }
+    .roll-banner.fail { border-color: var(--red); }
+    .roll-title {
+      font-weight: 900;
+      text-transform: uppercase;
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      color: var(--yellow);
+      margin-bottom: 3px;
+    }
+    .roll-banner.fail .roll-title { color: #f87171; }
+
+    /* CHOICES */
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--panel-alt);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+    .choice-btn:active { transform: scale(0.99); border-color: var(--yellow); }
+    .choice-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 0.88rem;
+      margin-bottom: 3px;
+    }
+    .dc-badge {
+      background: #071226;
+      border: 1px solid var(--blue);
+      color: #60a5fa;
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      margin-left: 6px;
+    }
+    .choice-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
+
+    /* SURGE TOGGLE */
+    .surge-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(250, 204, 21, 0.08);
+      border: 1px solid rgba(250, 204, 21, 0.4);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.78rem;
+    }
+    .surge-btn {
+      background: transparent;
+      border: 1px solid var(--yellow);
+      color: var(--yellow);
+      font-weight: 800;
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .surge-btn.on { background: var(--yellow); color: #071226; }
+
+    /* DRAWER (CHARACTER SHEET) */
+    .drawer {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 8, 18, 0.86);
+      z-index: 40;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .drawer.open { display: flex; }
+    .drawer-sheet {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel);
+      border-top: 3px solid var(--yellow);
+      border-radius: 14px 14px 0 0;
+      padding: 16px;
+      max-height: 82dvh;
+      overflow-y: auto;
+    }
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+    .stat-name { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .stat-mod { font-size: 1.15rem; font-weight: 900; color: var(--yellow); }
+    .lantern-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .lantern-chip {
+      font-size: 0.7rem;
+      padding: 3px 7px;
+      border-radius: 99px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+    .log-list {
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hud">
+    <div class="hud-row">
+      <div class="brand">Watchtower Protocol</div>
+      <div class="hud-actions">
+        <button class="pill-btn" id="btnSheet">Sheet</button>
+        <button class="pill-btn" id="btnReset">Reset</button>
+      </div>
+    </div>
+    <div class="vitals">
+      <div class="vital-box">
+        <div class="vital-label">HP</div>
+        <div class="vital-val hp-val" id="hudHp">14/14</div>
+      </div>
+      <div class="vital-box">
+        <div class="vital-label">Surges</div>
+        <div class="vital-val" id="hudSurges">2/2</div>
+      </div>
+      <div class="vital-box">
+        <div class="vital-label">League</div>
+        <div class="vital-val trust-val" id="hudTrust">25%</div>
+      </div>
+      <div class="vital-box">
+        <div class="vital-label">Nightwing</div>
+        <div class="vital-val bond-val" id="hudBond">50%</div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="art-panel" id="artPanel">
+      <div class="art-placeholder-note" id="artNote">Art Slot: 16:9 Comic Panel</div>
+      <div class="art-tag" id="artTag">CHAPTER 1 · BLÜDHAVEN</div>
+    </div>
+
+    <div class="roll-banner" id="rollBanner">
+      <div class="roll-title" id="rollTitle"></div>
+      <div id="rollDetail"></div>
+    </div>
+
+    <section class="scene-card">
+      <div class="scene-meta">
+        <span id="sceneChapter">Chapter 1</span>
+        <span id="sceneLocation">Warehouse 14</span>
+      </div>
+      <div id="sceneBody" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+
+    <div class="surge-bar" id="surgeBar">
+      <span><strong>Heroic Surge:</strong> Roll with Advantage (2d20, keep highest)</span>
+      <button class="surge-btn" id="btnSurge">OFF</button>
+    </div>
+
+    <div class="choices" id="choices"></div>
+  </main>
+
+  <div class="drawer" id="sheetDrawer">
+    <div class="drawer-sheet">
+      <div class="drawer-head">
+        <div>
+          <div style="font-weight:900;font-size:1rem;">Marcus Vance — "Polarity"</div>
+          <div style="font-size:0.75rem;color:var(--muted);">Alien Relic · Magnetism · Tier 1 Power Control</div>
+        </div>
+        <button class="pill-btn" id="btnCloseSheet">Close</button>
+      </div>
+      <div class="stat-grid" id="statGrid"></div>
+      <div style="font-size:0.75rem;font-weight:800;text-transform:uppercase;color:var(--muted);">Lantern Alignment (Hidden Tracker)</div>
+      <div class="lantern-list" id="lanternList"></div>
+      <div style="font-size:0.75rem;font-weight:800;text-transform:uppercase;color:var(--muted);margin-top:12px;">Recent Roll Log</div>
+      <div class="log-list" id="rollLog"></div>
+    </div>
+  </div>
+
+  <script>
+    const SAVE_KEY = "dc_rpg_polarity_v1";
+
+    const DEFAULT_STATE = {
+      sceneId: "ch1_intro",
+      hp: 14,
+      maxHp: 14,
+      surges: 2,
+      maxSurges: 2,
+      leagueTrust: 25,
+      nightwingBond: 50,
+      powerTier: 1,
+      stats: {
+        Impact: 3,
+        Reflex: 1,
+        Resilience: 1,
+        Tactics: 2,
+        Composure: 0,
+        Clout: -1
+      },
+      lantern: { Green: 0, Blue: 0, Yellow: 0, Red: 0, Indigo: 0, Orange: 0, Violet: 0 },
+      log: []
+    };
+
+    const SCENES = {
+      ch1_intro: {
+        chapter: "Chapter 1",
+        location: "Blüdhaven Docks · Warehouse 14",
+        artTag: "CHAPTER 1 · BLÜDHAVEN",
+        artNote: "Art Slot: Night rain on steel girders above Warehouse 14 (16:9)",
+        blocks: [
+          { type: "text", text: "Rain hammers the rusted cranes of Blüdhaven Harbor. From the high girder across from Bay 3, two armed men shove a dockworker to his knees beside a metal crate. One racks a shotgun. Inside your jacket, the silver shard in your sternum starts humming." },
+          { type: "dialogue", who: "nightwing", code: "NW", name: "Nightwing (Comm)", dir: "static crackling", text: "Hold up—don't jump yet. Six guys, heavy crates. Looks like stolen WayneTech, maybe off-world. Wait till I clear the bridge." }
+        ],
+        choices: [
+          {
+            label: "A. Magnetic Surge",
+            desc: "Rip every gun out of their hands and slam the crate shut from up high.",
+            stat: "Impact", dc: 11,
+            onSuccess: {
+              next: "ch1_beacon", trust: 0, bond: -5, lantern: "Green",
+              note: "Loud metallic crash—guns fly to the rafters. Worker is safe, cover is blown."
+            },
+            onFail: {
+              next: "ch1_beacon", hp: -2, trust: -5, bond: -5, lantern: "Red",
+              note: "The surge clips a crane chain and blows out half the bay lights. You take a grazing shot."
+            }
+          },
+          {
+            label: "B. Nightwing's Way (Stealth Drop)",
+            desc: "Drop silently along the rafters behind the gunman and disarm him clean.",
+            stat: "Reflex", dc: 12,
+            onSuccess: {
+              next: "ch1_beacon", trust: 5, bond: 5, lantern: "Blue",
+              note: "Dead-silent heel-drop. You catch the shotgun before it hits concrete."
+            },
+            onFail: {
+              next: "ch1_beacon", hp: -2, trust: 0, bond: 0, lantern: "Green",
+              note: "Your boot slips on wet steel—you drop the guy, but the second guard gets a shot off."
+            }
+          },
+          {
+            label: "C. Crack the Crate First",
+            desc: "Stay hidden and pulse your field to unlatch the glowing alien crate.",
+            stat: "Tactics", dc: 12,
+            onSuccess: {
+              next: "ch1_beacon", trust: 0, bond: -5, lantern: "Orange",
+              note: "Mag-locks hiss open. A cobalt-silver core is inside—and its beacon just armed."
+            },
+            onFail: {
+              next: "ch1_beacon", trust: -5, bond: -5, lantern: "Orange",
+              note: "The lock snaps loud and trips the crate's cobalt tracking beacon immediately."
+            }
+          }
+        ]
+      },
+
+      ch1_beacon: {
+        chapter: "Chapter 1",
+        location: "Warehouse 14 · Floor",
+        artTag: "CRISIS · TRACKING BEACON",
+        artNote: "Art Slot: Nightwing dropping through the north skylight as the cobalt core pulses",
+        blocks: [
+          { type: "text", text: "The north skylight shatters inward. Nightwing drops straight onto two guards by the truck, blue sparks popping off his escrima sticks. Below the cracked lid, the alien cylinder's cobalt beacon starts counting down." },
+          { type: "dialogue", who: "nightwing", code: "NW", name: "Nightwing", dir: "skidding behind a bumper", text: "Marcus! Whatever's in that box just lit up my gauntlet. Kill the signal before it hits orbit!" }
+        ],
+        choices: [
+          {
+            label: "A. Thread a Precision Pulse",
+            desc: "Fry only the transmitter relay inside the core housing.",
+            stat: "Tactics", dc: 13,
+            onSuccess: {
+              next: "ch1_aftermath", trust: 10, bond: 10, lantern: "Blue",
+              note: "Needle-thin magnetic pulse pops the relay dead. Zero collateral."
+            },
+            onFail: {
+              next: "ch1_aftermath", hp: -2, trust: 0, bond: 5, lantern: "Green",
+              note: "The signal dies, but feedback knocks you back into the pallets."
+            }
+          },
+          {
+            label: "B. Double-Team Cleanup",
+            desc: "Vault the pallets with Dick and drop the fleeing guards together.",
+            stat: "Reflex", dc: 11,
+            onSuccess: {
+              next: "ch1_aftermath", trust: 10, bond: 10, lantern: "Violet",
+              note: "Seamless combo—you and Nightwing end the fight before the van moves an inch."
+            },
+            onFail: {
+              next: "ch1_aftermath", hp: -2, trust: 5, bond: 5, lantern: "Green",
+              note: "You clip the getaway bumper and take a bruise, but nobody leaves the bay."
+            }
+          }
+        ]
+      },
+
+      ch1_aftermath: {
+        chapter: "Chapter 1 End",
+        location: "Warehouse 14 · Silent Core",
+        artTag: "DECISION · THE REPORT",
+        artNote: "Art Slot: Cracked cobalt core steaming on wet concrete between Marcus and Nightwing",
+        blocks: [
+          { type: "text", text: "Sirens echo a mile out. The dockworker's clear. Dick kneels beside the silent, cracked core cylinder, wiping rain off his mask." },
+          { type: "dialogue", who: "nightwing", code: "NW", name: "Nightwing", dir: "looking up at Marcus", text: "Clean work. No collapsed rafters, no dead bodies. One problem—Bruce is gonna ask why that beacon died right before I dropped in. What am I putting in the report?" }
+        ],
+        choices: [
+          {
+            label: "A. Full Honesty (Hand It Over)",
+            desc: "Tell Dick everything—your chest shard reacted to the core. Let Bruce see it.",
+            stat: null,
+            onSuccess: {
+              next: "ch2_watchtower", trust: 15, bond: 10, lantern: "Indigo",
+              note: "Dick seals the core in an insulated Bat-case. Watchtower summons you for 2:14 AM."
+            }
+          },
+          {
+            label: "B. Keep It Between Us",
+            desc: "Run diagnostics yourself before letting the Watchtower touch it.",
+            stat: "Clout", dc: 12,
+            onSuccess: {
+              next: "ch2_watchtower", trust: -5, bond: -5, lantern: "Orange",
+              note: "Dick hates keeping Bruce out of the loop, but gives you twelve hours."
+            },
+            onFail: {
+              next: "ch2_watchtower", trust: -10, bond: -10, lantern: "Orange",
+              note: "Your bluntness (Clout -1) sets Dick off—he takes the core up to the Watchtower anyway."
+            }
+          }
+        ]
+      },
+
+      ch2_watchtower: {
+        chapter: "Chapter 2",
+        location: "Watchtower · Observation Deck (2:14 AM)",
+        artTag: "CHAPTER 2 · WATCHTOWER AUDIT",
+        artNote: "Art Slot: Watchtower viewport overlooking Earth; Batman at console, Nightwing in chair, Marcus by door",
+        blocks: [
+          { type: "text", text: "Bruce stands at the console with his back to the room, running a frequency sweep on the cracked Reach core. Dick sits backward on a rolling chair by the glass, spinning a cold cup of coffee. You're by the door, jacket zipped up." },
+          { type: "dialogue", who: "nightwing", code: "NW", name: "Nightwing", text: "You've been running that same loop for twenty minutes, Bruce. It's not gonna confess." },
+          { type: "dialogue", who: "batman", code: "BM", name: "Batman", dir: "doesn't look up, taps a key", text: "It's not supposed to. The casing's dead, the relay's fried, and there's still a half-second echo bouncing off the inner lattice. Means something else is pinging it." },
+          { type: "dialogue", who: "batman", code: "BM", name: "Batman", dir: "glances at Dick—tension drops a fraction", text: "You eat?" },
+          { type: "dialogue", who: "nightwing", code: "NW", name: "Nightwing", text: "Gas-station burrito in Blüdhaven at eleven. Living the dream. Look—Marcus already told you the beacon shut down the second he touched the housing." },
+          { type: "dialogue", who: "marcus", code: "MV", name: "Marcus (Polarity)", text: "I didn't touch it. I pulsed it from ten feet out. You're looking at the wrong layer if you're trying to trace a wire." },
+          { type: "dialogue", who: "batman", code: "BM", name: "Batman", dir: "finally turns around", text: "Show me." },
+          { type: "dialogue", who: "nightwing", code: "NW", name: "Nightwing", dir: "easy grin", text: "See? That's basically him saying 'please.'" },
+          { type: "dialogue", who: "batman", code: "BM", name: "Batman", dir: "slides a stylus toward Marcus, eyes still on Dick", text: "And for the record, I'm not keeping him in the dark because I don't trust him, Dick. I'm keeping him here because if someone tuned a Reach core to the shard in his chest, the next shipment won't be at a dock." },
+          { type: "dialogue", who: "nightwing", code: "NW", name: "Nightwing", dir: "leans forward", text: "Okay, well, before you turn him into a radar dish, ask him what he wants to do. He handled the docks clean. He didn't have to hand the core over." },
+          { type: "dialogue", who: "batman", code: "BM", name: "Batman", dir: "quiet nod to Dick, turns back to Marcus", text: "Fair. Your move, Marcus. We trace the echo from up here with you in the med-bay—or we put the core back in a box, let it talk, and see who comes knocking in Blüdhaven." }
+        ],
+        choices: [
+          {
+            label: "A. Put the Core Back in a Box (Go Live)",
+            desc: "Use yourself as bait in Blüdhaven with Nightwing on overwatch.",
+            stat: "Clout", dc: 12,
+            onSuccess: {
+              next: "slice_end", trust: 10, bond: 10, lantern: "Green",
+              note: "Bruce doesn't smile, just pulls up Blüdhaven traffic cams. You're on the active board."
+            },
+            onFail: {
+              next: "slice_end", trust: 0, bond: 5, lantern: "Red",
+              note: "Your blunt edge grates on Bruce, so he puts a Watchtower tracker in your comm—but lets you run it."
+            }
+          },
+          {
+            label: "B. Med-Bay Diagnostics",
+            desc: "Let the League map the shard in your chest before going back out.",
+            stat: "Composure", dc: 11,
+            onSuccess: {
+              next: "slice_end", trust: 15, bond: 5, lantern: "Blue",
+              note: "Watchtower gives you a clean baseline—and flags an anomaly nobody expected."
+            },
+            onFail: {
+              next: "slice_end", trust: 5, bond: 0, lantern: "Indigo",
+              note: "The scan hurts, and the League now has a full file on your magnetic threshold."
+            }
+          }
+        ]
+      },
+
+      slice_end: {
+        chapter: "Vertical Slice Complete",
+        location: "End of Chapter 2 Opening",
+        artTag: "TO BE CONTINUED...",
+        artNote: "Vertical Slice Complete — Add Chapter 2 scenes directly into SCENES JSON.",
+        blocks: [
+          { type: "text", text: "You've reached the end of the playable vertical slice. Check your Sheet drawer to see your updated stats, roll history, and hidden Lantern Ring alignment—or hit Reset to test different branches." }
+        ],
+        choices: [
+          {
+            label: "Replay From Chapter 1",
+            desc: "Reset HP, Trust, Bond, and Lantern tracking to test another path.",
+            stat: null,
+            reset: true
+          }
+        ]
+      }
+    };
+
+    let state = loadState();
+    let useSurge = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return structuredClone(DEFAULT_STATE);
+    }
+
+    function saveState() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+    function render() {
+      const scene = SCENES[state.sceneId];
+      document.getElementById("hudHp").textContent = `${state.hp}/${state.maxHp}`;
+      document.getElementById("hudSurges").textContent = `${state.surges}/${state.maxSurges}`;
+      document.getElementById("hudTrust").textContent = `${state.leagueTrust}%`;
+      document.getElementById("hudBond").textContent = `${state.nightwingBond}%`;
+
+      document.getElementById("artTag").textContent = scene.artTag;
+      document.getElementById("artNote").textContent = scene.artNote;
+      document.getElementById("sceneChapter").textContent = scene.chapter;
+      document.getElementById("sceneLocation").textContent = scene.location;
+
+      const body = document.getElementById("sceneBody");
+      body.innerHTML = "";
+      scene.blocks.forEach(b => {
+        if (b.type === "text") {
+          const p = document.createElement("p");
+          p.className = "narrative";
+          p.textContent = b.text;
+          body.appendChild(p);
+        } else {
+          const row = document.createElement("div");
+          row.className = `dialogue-row ${b.who}`;
+          row.innerHTML = `
+            <div class="portrait">${b.code}</div>
+            <div>
+              <div class="speaker-name">${b.name}${b.dir ? ` <span class="stage-dir">(${b.dir})</span>` : ""}</div>
+              <div class="dialogue-text">${b.text}</div>
+            </div>
+          `;
+          body.appendChild(row);
+        }
+      });
+
+      const hasCheck = scene.choices.some(c => c.stat);
+      document.getElementById("surgeBar").style.display = hasCheck ? "flex" : "none";
+      const sBtn = document.getElementById("btnSurge");
+      sBtn.textContent = useSurge ? "ON (-1 Surge)" : "OFF";
+      sBtn.classList.toggle("on", useSurge);
+
+      const choicesEl = document.getElementById("choices");
+      choicesEl.innerHTML = "";
+      scene.choices.forEach(ch => {
+        const btn = document.createElement("button");
+        btn.className = "choice-btn";
+        const mod = ch.stat ? state.stats[ch.stat] : 0;
+        const badge = ch.stat
+          ? `<span class="dc-badge">${ch.stat} ${mod >= 0 ? "+" : ""}${mod} · DC ${ch.dc}</span>`
+          : `<span class="dc-badge">Story Choice</span>`;
+        btn.innerHTML = `
+          <div class="choice-head"><span>${ch.label}</span>${badge}</div>
+          <div class="choice-desc">${ch.desc}</div>
+        `;
+        btn.onclick = () => choose(ch);
+        choicesEl.appendChild(btn);
+      });
+
+      renderSheet();
+    }
+
+    function choose(ch) {
+      if (ch.reset) {
+        state = structuredClone(DEFAULT_STATE);
+        useSurge = false;
+        saveState();
+        document.getElementById("rollBanner").classList.remove("show", "fail");
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      const banner = document.getElementById("rollBanner");
+      const title = document.getElementById("rollTitle");
+      const detail = document.getElementById("rollDetail");
+      let outcome = ch.onSuccess;
+      let passed = true;
+
+      if (ch.stat) {
+        const mod = state.stats[ch.stat];
+        let r1 = Math.floor(Math.random() * 20) + 1;
+        let rollText = `d20 (${r1})`;
+        if (useSurge && state.surges > 0) {
+          const r2 = Math.floor(Math.random() * 20) + 1;
+          state.surges -= 1;
+          const best = Math.max(r1, r2);
+          rollText = `Adv [${r1}, ${r2}] → ${best}`;
+          r1 = best;
+        }
+        useSurge = false;
+        const total = r1 + mod;
+        passed = total >= ch.dc || r1 === 20;
+        outcome = passed ? ch.onSuccess : ch.onFail;
+
+        title.textContent = `${passed ? "SUCCESS" : "FAILURE"} · ${ch.stat} Check (${total} vs DC ${ch.dc})`;
+        detail.textContent = `${rollText} + ${ch.stat} (${mod >= 0 ? "+" : ""}${mod}) = ${total}. ${outcome.note}`;
+        banner.classList.add("show");
+        banner.classList.toggle("fail", !passed);
+        state.log.unshift(`${ch.label}: ${passed ? "PASS" : "FAIL"} (${total}/DC ${ch.dc})`);
+      } else {
+        title.textContent = `CHOICE LOGGED · ${ch.label}`;
+        detail.textContent = outcome.note;
+        banner.classList.add("show");
+        banner.classList.remove("fail");
+        state.log.unshift(`${ch.label}: Story choice`);
+      }
+
+      if (outcome.hp) state.hp = clamp(state.hp + outcome.hp, 0, state.maxHp);
+      if (outcome.trust) state.leagueTrust = clamp(state.leagueTrust + outcome.trust, 0, 100);
+      if (outcome.bond) state.nightwingBond = clamp(state.nightwingBond + outcome.bond, 0, 100);
+      if (outcome.lantern) state.lantern[outcome.lantern] = (state.lantern[outcome.lantern] || 0) + 1;
+
+      state.sceneId = outcome.next;
+      saveState();
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderSheet() {
+      const grid = document.getElementById("statGrid");
+      grid.innerHTML = Object.entries(state.stats).map(([k, v]) => `
+        <div class="stat-card">
+          <div class="stat-name">${k}</div>
+          <div class="stat-mod">${v >= 0 ? "+" : ""}${v}</div>
+        </div>
+      `).join("");
+
+      const lantern = document.getElementById("lanternList");
+      lantern.innerHTML = Object.entries(state.lantern)
+        .map(([k, v]) => `<span class="lantern-chip">${k}: <strong>${v}</strong></span>`)
+        .join("");
+
+      const log = document.getElementById("rollLog");
+      log.innerHTML = state.log.length
+        ? state.log.slice(0, 8).map(l => `<div>• ${l}</div>`).join("")
+        : `<div>No rolls yet.</div>`;
+    }
+
+    document.getElementById("btnSurge").onclick = () => {
+      if (state.surges > 0) {
+        useSurge = !useSurge;
+        render();
+      }
+    };
+    document.getElementById("btnSheet").onclick = () => {
+      document.getElementById("sheetDrawer").classList.add("open");
+    };
+    document.getElementById("btnCloseSheet").onclick = () => {
+      document.getElementById("sheetDrawer").classList.remove("open");
+    };
+    document.getElementById("btnReset").onclick = () => {
+      state = structuredClone(DEFAULT_STATE);
+      useSurge = false;
+      saveState();
+      document.getElementById("rollBanner").classList.remove("show", "fail");
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
