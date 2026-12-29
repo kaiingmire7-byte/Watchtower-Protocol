@@ -26,7 +26,6 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC_PATH = os.path.join(ROOT, "design-doc.txt")
 OUT_DIR = os.path.join(ROOT, "data")
-REPORT_PATH = os.path.join(ROOT, "tools", "build_report.txt")
 
 CHAPTER_SECTIONS = {
     1: 45, 2: 46, 3: 47, 4: 48, 5: 49,
@@ -203,13 +202,15 @@ def parse_fx(text, ctx="", report=True):
         return n
 
     # --- movement / penalty clearing ------------------------------------------------
-    sub(r"Removes?\s+any\s+Scene\s*3B\s+(?:opening\s+)?penalty", lambda m: setk("clearB3", True))
+    sub(r"Removes?\s+any\s+Scene\s*3B\s+(?:opening\s+|positioning\s+)?penalty", lambda m: setk("clearB3", True))
+    # The doc never defines a separate "first-strike bonus"; Scene 3B's +1 DC opening penalty is Jason's only edge there.
+    sub(r"Removes?\s+Jason'?s\s+first-strike\s+bonus\s+in\s+Scene\s*3B?", lambda m: setk("clearB3", True))
 
     # --- bonuses / penalties tied to future scenes ---------------------------------
     def h_grant_next(m):
         _add_bonus(fx, "next", ["*"], int(m.group(1)))
 
-    sub(r"Grants?\s*\+(\d+)\s+on\s+your\s+(?:follow-up\s+roll|next\s+check)", h_grant_next)
+    sub(r"(?:Grants?|Gives?)\s*\+(\d+)\s+on\s+your\s+(?:follow-up\s+roll|next\s+check)", h_grant_next)
 
     def h_grant_next_stat(m):
         _add_bonus(fx, "next", parse_stat_words(m.group(2)), int(m.group(1)))
@@ -1377,11 +1378,7 @@ def main():
     rep.append(f"=== FX LEFTOVERS ({len(FX_LEFTOVERS)}) ===")
     rep.extend(FX_LEFTOVERS)
 
-    with open(REPORT_PATH, "w", encoding="utf-8") as f:
-        f.write("\n".join(rep) + "\n")
-
-    print("\n".join(rep[:8]))
-    print(f"Warnings: {len(WARNINGS)} | FX leftovers: {len(FX_LEFTOVERS)}  (full report: tools/build_report.txt)")
+    print("\n".join(rep))
 
 
 if __name__ == "__main__":

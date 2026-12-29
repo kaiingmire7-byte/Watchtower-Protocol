@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Automated state/transition verification for Watchtower Protocol.
-   Checks: 3 origin prologues -> Ch 1 -> ... -> Ch 33 -> ledger, branch links,
-   flag reads/writes, scene targets, milestones, and required flag registry. */
+/* Static data/transition check for Watchtower Protocol (it checks campaign data only; it does not run app.js).
+   Checks: 3 origin prologues -> Ch 1 -> ... -> Ch 33 -> ledger, branch links, flag reads/writes,
+   scene targets, token sanity (origins, stats, DCs, fx scopes/colors), milestones, and the required flag registry. */
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -25,6 +25,9 @@ const notes = [];
 const err = (m) => errors.push(m);
 const warn = (m) => warnings.push(m);
 const note = (m) => notes.push(m);
+const STATS = ["Impact", "Reflex", "Resilience", "Tactics", "Composure", "Clout"];
+const POWER_STATS_OK = new Set([...STATS, "POWER"]);
+const SCOPES_OK = new Set(["S1", "S2", "S3", "S4", "next"]);
 
 const EXPECT_SECTION = {
   1: 45, 2: 46, 3: 47, 4: 48, 5: 49, 6: 17, 7: 18, 8: 19, 9: 20, 10: 21, 11: 22, 12: 23, 13: 24, 14: 25, 15: 26,
@@ -368,19 +371,12 @@ const writtenFlags = new Set();
 const writtenSecrets = new Set();
 const readFlags = new Set();
 const readSecrets = new Set();
-const flagWriteSites = new Map();
-function scanFx(fx, where, chNum) {
+function scanFx(fx) {
   if (!fx) return;
-  for (const k of Object.keys(fx.flags || {})) {
-    writtenFlags.add(k);
-    if (!flagWriteSites.has(k)) flagWriteSites.set(k, { ch: chNum, where });
-  }
-  for (const k of Object.keys(fx.secrets || {})) {
-    writtenSecrets.add(k);
-    if (!flagWriteSites.has("secrets." + k)) flagWriteSites.set("secrets." + k, { ch: chNum, where });
-  }
+  for (const k of Object.keys(fx.flags || {})) writtenFlags.add(k);
+  for (const k of Object.keys(fx.secrets || {})) writtenSecrets.add(k);
 }
-function scanWhen(w, where, chNum) {
+function scanWhen(w) {
   if (!w) return;
   if (w.flag) readFlags.add(w.flag);
   for (const f of w.anyFlags || []) readFlags.add(f);
@@ -452,14 +448,15 @@ for (const ch of chapters) {
       for (const o of sc.options) {
         if (o.check) { checkOptionCount++; if (!o.fail) checkOptionsWithoutFail++; }
       }
-      if (!sc.improv && id !== "ch33_s3") genericImprovScenes.push(id);
     }
+    // Every scene with dice must expose a Table-Talk/Improv slot: scripted in data, or the engine's small generic fallback.
+    const hasDice = (sc.options || []).some((o) => o.check) || (sc.endgames || []).some((e) => e.check);
+    if (hasDice && !sc.improv && id !== "ch33_s3") genericImprovScenes.push(id);
   }
 }
 if (flawScenes !== 33) err(`expected 33 Signature Flaw beats, got ${flawScenes}`);
-// Every choice scene must expose a Table-Talk/Improv slot: scripted in data, or the engine's generic fallback slot.
-note(`content: ${optionCount} options (${checkOptionCount} with checks, ${checkOptionsWithoutFail} without explicit fail text), ${improvSlots} scripted improv slots + ${genericImprovScenes.length} engine-fallback slots, ${flawScenes} flaw beats, ${counterOffers} counter-offers`);
-note(`engine-fallback improv scenes (no scripted slot in doc): ${genericImprovScenes.join(", ")}`);
+if (improvSlots !== 94) err(`expected 94 scripted improv slots, got ${improvSlots}`);
+note(`content: ${optionCount} options (${checkOptionCount} with checks, ${checkOptionsWithoutFail} without explicit fail text), ${improvSlots} scripted improv slots + ${genericImprovScenes.length} generic slots for dice scenes without a scripted beat, ${flawScenes} flaw beats, ${counterOffers} counter-offers`);
 
 // Chapter 11 Bruce Trust Audit
 {
@@ -475,20 +472,9 @@ note(`engine-fallback improv scenes (no scripted slot in doc): ${genericImprovSc
   if (!audits.length) err("Ch 11: Bruce Trust Audit block checking ch1_hid_flicker + ch2_hid_core_match not found");
   else note(`Ch 11 Bruce Trust Audit at ${[...new Set(audits)].join(", ")}`);
 }
-// Ch 2 / Ch 6 carryover checks
+// Ch 2 origin callbacks / Ch 6 carryover gate
 {
-  const hasAnyFlag = (chNum, flags) => {
-    const out = [];
-    for (const [id, sc] of Object.entries(CH[chNum].scenes)) {
-      for (const b of sc.blocks || []) {
-        const w = b.when || {};
-        if ((w.anyFlags || []).some((f) => flags.includes(f)) || (w.flag && flags.includes(w.flag))) out.push(id);
-      }
-    }
-    return [...new Set(out)];
-  };
   const ch15Flags = ["clerk_critical", "dockworker_dead", "narrows_casualties", "clinic_loss", "nml_casualty", "alfred_hurt"];
-  const c6 = hasAnyFlag(6, ch15Flags);
   const c6sets = [];
   for (const [id, sc] of Object.entries(CH[6].scenes)) for (const b of sc.blocks || []) if (b.when && b.when.anyFlags) c6sets.push({ id, flags: b.when.anyFlags });
   const gate = c6sets.find((x) => ch15Flags.every((f) => x.flags.includes(f)));
@@ -560,6 +546,53 @@ note(`engine-fallback improv scenes (no scripted slot in doc): ${genericImprovSc
   note(`counter-offer kinds: ${[...kinds].join(", ")}`);
 }
 
+// ---------- token sanity (origins, checks, fx scopes/stat names) ----------
+{
+  const ORIGINS_OK = new Set(prologues.map((p) => p.origin));
+  const COLORS_OK = ["Green", "Blue", "Yellow", "Red", "Indigo", "Orange", "Violet"];
+  const badStat = (s, where) => { if (s !== "*" && !POWER_STATS_OK.has(s)) err(`unknown stat "${s}" @ ${where}`); };
+  function checkFx(fx, where) {
+    for (const key of ["bonus", "dc"]) for (const b of fx[key] || []) {
+      if (!SCOPES_OK.has(b.scope)) err(`bad scope "${b.scope}" @ ${where} ${key}`);
+      if (!Array.isArray(b.stats) || !b.stats.length) err(`empty stats @ ${where} ${key}`);
+      for (const s of b.stats || []) badStat(s, `${where} ${key}`);
+      if (typeof b.delta !== "number") err(`non-numeric delta @ ${where} ${key}`);
+    }
+    for (const d of fx.hpDelay || []) if (!SCOPES_OK.has(d.scope)) err(`bad scope "${d.scope}" @ ${where} hpDelay`);
+    for (const r of fx.requireSurge || []) {
+      if (!SCOPES_OK.has(r.scope)) err(`bad scope "${r.scope}" @ ${where} requireSurge`);
+      for (const s of r.stats || []) badStat(s, `${where} requireSurge`);
+    }
+    if (fx.clearFlaw && !SCOPES_OK.has(fx.clearFlaw)) err(`bad scope "${fx.clearFlaw}" @ ${where} clearFlaw`);
+    for (const c of Object.keys(fx.lantern || {})) if (!COLORS_OK.includes(c)) err(`bad color "${c}" @ ${where}`);
+    for (const t of Object.keys(fx.temper || {})) if (!["Paragon", "Pragmatist", "Ruthless"].includes(t)) err(`bad temperament "${t}" @ ${where}`);
+  }
+  let nodeCount = 0;
+  function walk(node, where) {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach((n, i) => walk(n, `${where}[${i}]`)); return; }
+    nodeCount++;
+    if (node.when && node.when.origin && !ORIGINS_OK.has(node.when.origin)) err(`unknown origin "${node.when.origin}" @ ${where}`);
+    if (node.check) {
+      if (node.check.any) {
+        for (const alt of node.check.any) {
+          if (!Array.isArray(alt.stats) || !alt.stats.length) err(`empty check alternative @ ${where}`);
+          for (const s of alt.stats || []) badStat(s, where);
+          if (typeof alt.dc !== "number") err(`check alternative without dc @ ${where}`);
+        }
+      } else {
+        if (!Array.isArray(node.check.stats) || !node.check.stats.length) err(`check without stats @ ${where}`);
+        for (const s of node.check.stats || []) badStat(s, where);
+        if (typeof node.check.dc !== "number") err(`check without dc @ ${where}`);
+      }
+    }
+    if (node.fx) checkFx(node.fx, where);
+    for (const k of Object.keys(node)) { if (k === "fx" || k === "check" || k === "when") continue; walk(node[k], `${where}.${k}`); }
+  }
+  walk({ chapters, prologues }, "campaign");
+  note(`token sanity: scanned ${nodeCount} data nodes (origins, check stats/DCs, fx scopes/stats/colors)`);
+}
+
 // ---------- report ----------
 const report = [];
 report.push("=== WATCHTOWER PROTOCOL — CAMPAIGN VERIFICATION ===");
@@ -569,8 +602,6 @@ for (const e of errors) report.push("  [ERROR] " + e);
 report.push(`\nWarnings: ${warnings.length}`);
 for (const w of warnings.slice(0, 60)) report.push("  [WARN] " + w);
 if (warnings.length > 60) report.push(`  … and ${warnings.length - 60} more warnings`);
-report.push(errors.length === 0 ? "\nRESULT: PASS — all campaign transitions verified." : "\nRESULT: FAIL");
-const text = report.join("\n");
-fs.writeFileSync(path.join(ROOT, "tools", "verify_report.txt"), text + "\n");
-console.log(text);
+report.push(errors.length === 0 ? "\nRESULT: PASS — all static campaign checks passed." : "\nRESULT: FAIL");
+console.log(report.join("\n"));
 process.exit(errors.length === 0 ? 0 : 1);

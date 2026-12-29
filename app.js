@@ -25,10 +25,8 @@
   };
   var COLORS = ["Green", "Blue", "Yellow", "Red", "Indigo", "Orange", "Violet"];
   var COLOR_INFO = {
-    Green: { aspect: "Willpower", hex: "#22c55e" }, Blue: { aspect: "Hope", hex: "#3b82f6" },
-    Indigo: { aspect: "Compassion", hex: "#818cf8" }, Violet: { aspect: "Love", hex: "#e879f9" },
-    Yellow: { aspect: "Fear", hex: "#facc15" }, Red: { aspect: "Rage", hex: "#ef4444" },
-    Orange: { aspect: "Avarice", hex: "#fb923c" }
+    Green: { aspect: "Willpower" }, Blue: { aspect: "Hope" }, Indigo: { aspect: "Compassion" },
+    Violet: { aspect: "Love" }, Yellow: { aspect: "Fear" }, Red: { aspect: "Rage" }, Orange: { aspect: "Avarice" }
   };
   var TEMPER_ORDER = {
     Paragon: ["Blue", "Green", "Indigo", "Violet"],
@@ -37,9 +35,9 @@
   };
 
   var ORIGINS = [
-    { name: "Alien Relic", flag: "relic", prologue: "pro_relic", tagline: "Wrong Place, Wrong Cargo", desc: "A dead-looking off-world slab fuses to you at Berth 7. Dick and Bruce find you before the buyers do." },
-    { name: "Lab Accident", flag: "lab", prologue: "pro_lab", tagline: "Night Shift Cleanup", desc: "A containment line blows in Sub-Level 2. Your powers wake up keeping you alive." },
-    { name: "Metagene", flag: "metagene", prologue: "pro_metagene", tagline: "No One Else Was Coming", desc: "A jammed fire escape and a trapped neighbor crack your metagene open." }
+    { name: "Alien Relic", flag: "relic", tagline: "Wrong Place, Wrong Cargo", desc: "A dead-looking off-world slab fuses to you at Berth 7. Dick and Bruce find you before the buyers do." },
+    { name: "Lab Accident", flag: "lab", tagline: "Night Shift Cleanup", desc: "A containment line blows in Sub-Level 2. Your powers wake up keeping you alive." },
+    { name: "Metagene", flag: "metagene", tagline: "No One Else Was Coming", desc: "A jammed fire escape and a trapped neighbor crack your metagene open." }
   ];
 
   var ARCHETYPES = {
@@ -147,14 +145,12 @@
   var SCENE_INDEX = {};
   var CHAPTER_BY_NUM = {};
   var PROLOGUE_BY_ORIGIN = {};
-  var PROLOGUE_BY_ID = {};
   DATA.chapters.forEach(function (ch) {
     CHAPTER_BY_NUM[ch.num] = ch;
     Object.keys(ch.scenes).forEach(function (k) { SCENE_INDEX[k] = { scene: ch.scenes[k], chapter: ch, prologue: null }; });
   });
   DATA.prologues.forEach(function (pr) {
     PROLOGUE_BY_ORIGIN[pr.origin] = pr;
-    PROLOGUE_BY_ID[pr.id] = pr;
     Object.keys(pr.scenes).forEach(function (k) { SCENE_INDEX[k] = { scene: pr.scenes[k], chapter: null, prologue: pr }; });
   });
 
@@ -174,7 +170,7 @@
       secrets: { ch1_hid_flicker: false, ch2_hid_core_match: false },
       lockedRing: null, ringOverride: false, ringInfo: null, ringAccepted: false,
       ending: null, ledger: null,
-      chapterNum: 0, branch: null,
+      chapterNum: 0,
       activeMods: [], hpDelay: [], requireSurge: [],
       s3Opening: { bonus: 0, dc: 0 }, suppressB3: false,
       entered: {}, improvUsed: {}, pendingOffer: null, tierNotice: null
@@ -222,7 +218,8 @@
         s.profile = Object.assign({}, s.profile, { heroName: "Polarity", civilianName: "Marcus Vance", origin: "Alien Relic", archetype: "Magnetism", originFlag: "relic" });
         s.flags = Object.assign({ origin: "relic" }, s.flags);
         s.sceneId = OLD_SCENES[saved.sceneId];
-        s.chapterNum = 1;
+        var legacyCh = /^ch(\d+)_/.exec(s.sceneId);
+        s.chapterNum = legacyCh ? Number(legacyCh[1]) : 1;
       } else {
         s.created = false;
       }
@@ -381,7 +378,7 @@
     });
   }
 
-  function consumeNextMods(scope, stat) {
+  function consumeNextMods(stat) {
     state.activeMods = state.activeMods.filter(function (m) {
       if (m.scope !== "next") return true;
       // A next-check modifier is consumed by the next check whose stat it matches.
@@ -473,13 +470,13 @@
     }
     if (fx.hpDelay) {
       fx.hpDelay.forEach(function (d) {
-        state.hpDelay.push({ scope: d.scope, delta: d.delta });
+        state.hpDelay.push({ scope: d.scope, delta: d.delta, source: source });
         notes.push(signed(d.delta) + " HP from " + scopeLabel(d.scope));
       });
     }
     if (fx.requireSurge) {
       fx.requireSurge.forEach(function (r) {
-        state.requireSurge.push({ scope: r.scope, stats: r.stats });
+        state.requireSurge.push({ scope: r.scope, stats: r.stats, source: source });
         notes.push("Power/Impact checks in " + scopeLabel(r.scope) + " need a Surge");
       });
     }
@@ -489,8 +486,11 @@
       notes.push("Scene 3B penalty removed");
     }
     if (fx.clearFlaw) {
-      state.activeMods = state.activeMods.filter(function (m) { return !(m.source === "flaw" && m.scope === fx.clearFlaw); });
-      notes.push("Signature Flaw penalty for " + scopeLabel(fx.clearFlaw) + " removed");
+      var cf = fx.clearFlaw;
+      state.activeMods = state.activeMods.filter(function (m) { return !(m.source === "flaw" && (m.scope === cf || m.scope === "next")); });
+      state.hpDelay = state.hpDelay.filter(function (d) { return !(d.source === "flaw" && d.scope === cf); });
+      state.requireSurge = state.requireSurge.filter(function (r) { return !(r.source === "flaw" && r.scope === cf); });
+      notes.push("Signature Flaw penalty (" + scopeLabel(cf) + " and next check) removed");
     }
     return notes;
   }
@@ -531,21 +531,23 @@
   // -----------------------------------------------------------------------------------
   // Scene entry / navigation
   // -----------------------------------------------------------------------------------
-  function startChapter(ch) {
-    state.chapterNum = ch.num;
-    state.surges = state.maxSurges;
-    state.hp = state.maxHp; // recovered between missions
+  function resetMission() {
+    state.surges = state.maxSurges; // only Surges refill between missions; HP persists
     state.activeMods = [];
     state.hpDelay = [];
     state.requireSurge = [];
     state.s3Opening = { bonus: 0, dc: 0 };
     state.suppressB3 = false;
-    state.branch = null;
     state.improvUsed = {};
     state.pendingOffer = null;
     state.tierNotice = null;
     ui.useSurge = false;
     ui.improvPrompt = false;
+  }
+
+  function startChapter(ch) {
+    state.chapterNum = ch.num;
+    resetMission();
     logPush("=== Chapter " + ch.num + ": " + ch.title + " ===");
   }
 
@@ -553,19 +555,7 @@
     state.chapterNum = 0;
     state.flags.origin = pr.originFlag;
     state.profile.originFlag = pr.originFlag;
-    state.surges = state.maxSurges;
-    state.hp = state.maxHp;
-    state.activeMods = [];
-    state.hpDelay = [];
-    state.requireSurge = [];
-    state.s3Opening = { bonus: 0, dc: 0 };
-    state.suppressB3 = false;
-    state.branch = null;
-    state.improvUsed = {};
-    state.pendingOffer = null;
-    state.tierNotice = null;
-    ui.useSurge = false;
-    ui.improvPrompt = false;
+    resetMission();
     logPush("=== Origin Prologue: " + pr.title + " (" + pr.origin + ") ===");
   }
 
@@ -598,7 +588,6 @@
     if (!state.entered[sc.id]) {
       state.entered[sc.id] = true;
       if (ref.chapter) {
-        if (sc.num === "3A" || sc.num === "3B") state.branch = sc.num;
         if (sc.onEnter && sc.onEnter.tier) setTier(Number(sc.onEnter.tier));
         applyHpDelay(sc);
         if (sc.flaw) {
@@ -630,6 +619,9 @@
     ui.useSurge = false;
     ui.improvPrompt = false;
     enterCurrentScene();
+    saveState();
+    render();
+    scrollTop();
   }
 
   function navigateTo(target) {
@@ -637,20 +629,13 @@
     if (target === "__next__") return advanceChapter();
     if (target === "__ledger__") return goLedger();
     gotoScene(target);
-    saveState();
-    render();
-    scrollTop();
   }
 
   function advanceChapter() {
     var ch = CHAPTER_BY_NUM[state.chapterNum];
     if (!ch) { saveState(); render(); return; }
-    var nx = ch.next;
-    if (nx === "__ledger__") return goLedger();
-    gotoScene(nx);
-    saveState();
-    render();
-    scrollTop();
+    if (ch.next === "__ledger__") return goLedger();
+    gotoScene(ch.next);
   }
 
   function goLedger() {
@@ -682,9 +667,6 @@
     }
     ui.banner = null;
     gotoScene(target);
-    saveState();
-    render();
-    scrollTop();
   }
 
   // -----------------------------------------------------------------------------------
@@ -707,7 +689,7 @@
     state.ringInfo = { tied: tied.length > 1, candidates: tied, top: max, dominant: dom || "Neutral" };
     state.ringOverride = false;
     state.ringAccepted = false;
-    logPush("Ring Selection: " + color + " chosen (" + (tied.length > 1 ? "tie " + tied.join("/") + " at " + max + "; " + (dom || "neutral") + " tie-breaker" : "top counter " + max) + ").");
+    logPush("Ring Selection: " + color + " ring chosen" + (tied.length > 1 && dom ? " (" + dom + " tie-breaker)" : "") + ".");
   }
 
   function ringLineFor(color, scene) {
@@ -757,13 +739,13 @@
   // Choices, improv, offers, endgames
   // -----------------------------------------------------------------------------------
   function checkBadge(option, scope, applyOpening) {
-    if (!option.check) return { html: '<span class="dc-badge story">Story</span>', best: null };
+    if (!option.check) return { html: '<span class="dc-badge story">Story</span>' };
     var adj = adjustedOptions(option.check, scope, applyOpening).sort(byScore);
-    if (!adj.length) return { html: '<span class="dc-badge story">Story</span>', best: null };
+    if (!adj.length) return { html: '<span class="dc-badge story">Story</span>' };
     var uniq = [];
     adj.forEach(function (o) { if (!uniq.some(function (u) { return u.stat === o.stat && u.dc === o.dc; })) uniq.push(o); });
     var shown = uniq.slice(0, 2).map(function (o) { return o.stat + " " + signed(o.mod) + " · DC " + o.dc; }).join(" / ");
-    return { html: '<span class="dc-badge">' + esc(shown) + "</span>", best: adj[0] };
+    return { html: '<span class="dc-badge">' + esc(shown) + "</span>" };
   }
 
   function chooseOption(option) {
@@ -781,7 +763,7 @@
       usedAdv = !!(ui.useSurge && state.surges > 0);
       if (usedAdv) state.surges -= 1;
       res = rollCheck(chosen, usedAdv);
-      consumeNextMods(scope, chosen.stat);
+      consumeNextMods(chosen.stat);
       if (scope === "S3" && state.s3Opening) { state.s3Opening.bonus = 0; state.s3Opening.dc = 0; }
       ui.useSurge = false;
       if (res.passed) outcome = option.success;
@@ -794,7 +776,6 @@
     var archClause = (outcome.arch && outcome.arch[state.profile.archetype]) ? outcome.arch[state.profile.archetype] : "";
     var outText = (outcome.text || "").trim();
     if (archClause) outText = (outText ? outText + " " : "") + archClause + ".";
-    if (!outText && archClause) outText = archClause + ".";
 
     var tag = ch ? ("Ch " + ch.num) : "Prologue";
     if (res) {
@@ -805,7 +786,7 @@
       ui.banner = { title: title, detail: detail, fx: notes.join(" · "), fail: !res.passed && !mixed, mixed: mixed };
       logPush(tag + " · " + option.label + ": " + (res.passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
     } else {
-      ui.banner = { title: "CHOICE LOGGED · " + option.label, detail: outText, fx: notes.join(" · "), fail: false };
+      if (outText || notes.length) ui.banner = { title: "CHOICE LOGGED · " + option.label, detail: outText, fx: notes.join(" · "), fail: false };
       logPush(tag + " · " + option.label + ": choice" + (notes.length ? " → " + notes.join(", ") : ""));
     }
 
@@ -839,7 +820,7 @@
         var adj = adjustedOptions(imp.check, scope, false).sort(byScore);
         chosen = adj[0];
         res = rollCheck(chosen, false);
-        consumeNextMods(scope, chosen.stat);
+        consumeNextMods(chosen.stat);
         passed = res.passed;
       }
     }
@@ -896,7 +877,7 @@
     var usedAdv = !!(ui.useSurge && state.surges > 0);
     if (usedAdv) state.surges -= 1;
     var res = rollCheck(chosen, usedAdv);
-    consumeNextMods(scope, chosen.stat);
+    consumeNextMods(chosen.stat);
     ui.useSurge = false;
     state.ending = e.ending;
     state.ledger = buildLedger(e, res);
@@ -945,7 +926,7 @@
     };
   }
 
-  function ledgerBlock(sc) {
+  function ledgerBlock() {
     var L = state.ledger || buildLedger(null, null);
     var wrap = el("div", "ledger-panel");
     wrap.appendChild(el("div", "ledger-title", "Final Campaign Ledger · Recorded in Save File"));
@@ -1117,13 +1098,13 @@
     var chip = el("span", "chip ring", "LOCKED RING · " + String(color).toUpperCase() + " — " + ((COLOR_INFO[color] || {}).aspect || ""));
     chips.appendChild(chip);
     p.appendChild(chips);
-    var note = "";
+    var note;
     if (info.tied) {
-      note = "Tied at " + info.top + ": " + (info.candidates || []).join(", ") + ". " + info.dominant + " Temperament tie-breaker picks " + color + ".";
-    } else if (info.dominant === "Neutral") {
-      note = "All seven counters are 0. Canonical ring order picks " + color + ".";
+      note = (info.dominant && info.dominant !== "Neutral")
+        ? "Tied on your hidden Spectrum counters. " + info.dominant + " Temperament tie-breaker picks " + color + "."
+        : "Your hidden Spectrum counters are tied. Ring order picks " + color + ".";
     } else {
-      note = "Highest hidden Spectrum counter: " + color + " (" + info.top + ")." + (info.dominant ? " Temperament leans " + info.dominant + "." : "");
+      note = "Chosen from your hidden Spectrum counters." + (info.dominant && info.dominant !== "Neutral" ? " Temperament leans " + info.dominant + "." : "");
     }
     p.appendChild(el("div", "ring-note", note));
     if (color !== "Green") {
@@ -1186,13 +1167,14 @@
 
   function improvFor(sc) {
     if (sc.improv) return sc.improv;
-    if (!(sc.options && sc.options.length)) return null;
-    // A few doc scenes leave the Table-Talk slot open; the engine supplies a neutral generic slot.
+    // The doc scripts Table-Talk in 94 scenes. Other scenes that have a check get a small improvisation (+1 on the next check there).
+    var hasCheck = (sc.options || []).some(function (o) { return !!o.check; }) || (sc.endgames || []).some(function (e) { return !!e.check; });
+    if (!hasCheck) return null;
     return {
       generic: true,
-      desc: "The chapter text leaves this scene's slot open. Improvise with the room, a bystander, or your powers in a way the scene does not list. Success nudges the moment your way; the slot is spent either way.",
+      desc: "Improvise with the room, a bystander, or your powers. Success grants +1 on your next check in this scene.",
       check: { stats: ["Composure", "Tactics"], dc: 12 },
-      fx: {}
+      fx: { bonus: [{ scope: "next", stats: ["*"], delta: 1 }] }
     };
   }
 
@@ -1371,13 +1353,16 @@
 
     renderBanner();
 
-    // Scene body
+    // Scene body (the Chapter 33 ledger scene uses only the engine ledger, not the doc's template lines)
     var body = $("sceneBody");
     body.innerHTML = "";
-    (sc.blocks || []).forEach(function (b) {
-      if (b.when && !condMet(b.when)) return;
-      body.appendChild(blockNode(b));
-    });
+    var isLedger = (sc.id === "ch33_s3");
+    if (!isLedger) {
+      (sc.blocks || []).forEach(function (b) {
+        if (b.when && !condMet(b.when)) return;
+        body.appendChild(blockNode(b));
+      });
+    }
     if (sc.flaw) { var fp = flawPanel(sc); if (fp) body.appendChild(fp); }
     if (state.tierNotice && state.tierNotice.sceneId === sc.id) {
       var tn = el("div", "cond-block origin");
@@ -1389,8 +1374,7 @@
     if (ringPending) body.appendChild(ringPanel(sc));
 
     // Ledger
-    var isLedger = (sc.id === "ch33_s3");
-    if (isLedger) body.appendChild(ledgerBlock(sc));
+    if (isLedger) body.appendChild(ledgerBlock());
 
     // Offer / Improv / Surge / Choices
     var offerWrap = $("offerWrap");
@@ -1470,13 +1454,7 @@
     ringWrap.appendChild(rc);
     root.appendChild(ringWrap);
 
-    root.appendChild(el("div", "sheet-label", "Hidden Emotional Spectrum Counters"));
-    var list = el("div", "lantern-list");
-    COLORS.forEach(function (c) {
-      var chip = el("span", "lantern-chip" + (state.lockedRing === c ? " locked" : ""), c + ": " + (state.lantern[c] || 0));
-      list.appendChild(chip);
-    });
-    root.appendChild(list);
+    if (!state.lockedRing) root.appendChild(el("div", "hint", "Spectrum counters are hidden. The ring is selected for you in Chapter 23."));
 
     var setFlags = Object.keys(FLAG_META).filter(function (k) { return getFlag(k); });
     root.appendChild(el("div", "sheet-label", "Carryover Flags Set (" + setFlags.length + " / " + Object.keys(FLAG_META).length + ")"));

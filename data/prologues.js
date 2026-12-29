@@ -7,7 +7,7 @@
   WP.prologues.push(
     {
       id: "pro_relic", origin: "Alien Relic", originFlag: "relic",
-      title: "Wrong Place, Wrong Cargo", start: "pro_relic_1", next: "ch1_s1",
+      title: "Wrong Place, Wrong Cargo", start: "pro_relic_1",
       scenes: {
         pro_relic_1: {
           id: "pro_relic_1", num: "1", label: "Origin Prologue", title: "Wrong Place, Wrong Cargo",
@@ -23,14 +23,14 @@
               desc: "Lever the slab out before the buyers reach the crate.",
               check: { any: [{ stats: ["Impact"], dc: 11 }, { stats: ["Tactics"], dc: 12 }] },
               success: { text: "The casing splits and fuses straight to you; your archetype kicks in wild, blowing out the nearest crane light.", fx: {} },
-              fail: { text: "The casing splits and fuses straight to you; your archetype kicks in wild, blowing out the nearest crane light—and the backwash drops you hard against the barge rail.", fx: { hp: -1 } }
+              fail: null
             },
             {
               n: 2, label: "Dump the Container Back in the Water",
               desc: "Bury the crate before the SUVs can claim it.",
               check: { any: [{ stats: ["Reflex"], dc: 11 }, { stats: ["Composure"], dc: 11 }] },
               success: { text: "You try to bury it. It latches on anyway, and the shockwave drops you to one knee behind the forklift.", fx: {} },
-              fail: { text: "You try to bury it. It latches on anyway, and the shockwave drops you to one knee behind the forklift. The shock rattles your ribs on the way down.", fx: { hp: -1 } }
+              fail: null
             }
           ],
           improv: null, counterOffer: null, autoNext: null, next: "pro_relic_2"
@@ -46,15 +46,15 @@
           options: [
             {
               n: 1, label: "Blunt", desc: "\"I'm fine. That thing didn't drop off a cargo ship.\"", check: null,
-              success: { text: "Dick takes the answer in without pushing, eyes flicking once to the humming light at your chest.", fx: {} }, fail: null, next: "pro_relic_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_relic_3"
             },
             {
               n: 2, label: "Dry", desc: "\"Does this usually happen on your Tuesday nights?\"", check: null,
-              success: { text: "Dick huffs a quiet laugh, and some of the tension leaves the pier.", fx: {} }, fail: null, next: "pro_relic_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_relic_3"
             },
             {
               n: 3, label: "Guarded", desc: "\"Depends. Are you locking me up, or asking if I need a ride?\"", check: null,
-              success: { text: "Dick lifts both empty hands where you can see them.", fx: {} }, fail: null, next: "pro_relic_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_relic_3"
             }
           ],
           improv: null, counterOffer: null, autoNext: null, next: "pro_relic_3"
@@ -73,7 +73,7 @@
 
     {
       id: "pro_lab", origin: "Lab Accident", originFlag: "lab",
-      title: "Night Shift Cleanup", start: "pro_lab_1", next: "ch1_s1",
+      title: "Night Shift Cleanup", start: "pro_lab_1",
       scenes: {
         pro_lab_1: {
           id: "pro_lab_1", num: "1", label: "Origin Prologue", title: "Night Shift Cleanup",
@@ -89,14 +89,14 @@
               desc: "Get to the valve and close it before the vent hits the street line.",
               check: { any: [{ stats: ["Resilience"], dc: 12 }, { stats: ["Impact"], dc: 11 }] },
               success: { text: "You eat the blast to keep the vent from hitting the street line; your archetype snaps awake to keep you breathing.", fx: {} },
-              fail: { text: "You eat the blast to keep the vent from hitting the street line; your archetype snaps awake to keep you breathing—but the feedback drops you to the floor hard.", fx: { hp: -1 } }
+              fail: null
             },
             {
               n: 2, label: "Short the Bulkhead Panel",
               desc: "Bypass the lock and get the bulkhead open before the chamber blows.",
               check: { any: [{ stats: ["Tactics"], dc: 12 }, { stats: ["Reflex"], dc: 11 }] },
               success: { text: "You bypass the lock, but the chamber backfires through the floor grate and hits you anyway.", fx: {} },
-              fail: { text: "You bypass the lock, but the chamber backfires through the floor grate and hits you anyway. The shock throws you into the bulkhead frame.", fx: { hp: -1 } }
+              fail: null
             }
           ],
           improv: null, counterOffer: null, autoNext: null, next: "pro_lab_2"
@@ -112,15 +112,15 @@
           options: [
             {
               n: 1, label: "Blunt", desc: "\"They locked the floor down while people were still inside.\"", check: null,
-              success: { text: "Dick's jaw tightens once. \"Yeah. That's what I thought.\"", fx: {} }, fail: null, next: "pro_lab_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_lab_3"
             },
             {
               n: 2, label: "Dry", desc: "\"Pretty sure my boss is voiding my PTO after this.\"", check: null,
-              success: { text: "Dick almost smiles. \"Get in line behind the paperwork.\"", fx: {} }, fail: null, next: "pro_lab_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_lab_3"
             },
             {
               n: 3, label: "Guarded", desc: "\"Why are you helping me instead of handing me to them?\"", check: null,
-              success: { text: "Dick meets your eyes. \"Because they'd have left you on the floor.\"", fx: {} }, fail: null, next: "pro_lab_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_lab_3"
             }
           ],
           improv: null, counterOffer: null, autoNext: null, next: "pro_lab_3"
@@ -138,7 +138,7 @@
 
     {
       id: "pro_metagene", origin: "Metagene", originFlag: "metagene",
-      title: "No One Else Was Coming", start: "pro_metagene_1", next: "ch1_s1",
+      title: "No One Else Was Coming", start: "pro_metagene_1",
       scenes: {
         pro_metagene_1: {
           id: "pro_metagene_1", num: "1", label: "Origin Prologue", title: "No One Else Was Coming",
@@ -154,14 +154,14 @@
               desc: "Throw everything into the steel latch and blow the jammed landing clear.",
               check: { any: [{ stats: ["Impact"], dc: 12 }, { stats: ["Resilience"], dc: 11 }] },
               success: { text: "You throw everything into the steel latch. Something inside your chest cracks wide open—your archetype erupts and blows the frame clear.", fx: {} },
-              fail: { text: "You throw everything into the steel latch. Something inside your chest cracks wide open—your archetype erupts and blows the frame clear—but the recoil slams you into the stairwell wall.", fx: { hp: -1 } }
+              fail: null
             },
             {
               n: 2, label: "Pull Them Down the Drop",
               desc: "Reach for the neighbor and trust your grip.",
               check: { any: [{ stats: ["Reflex"], dc: 12 }, { stats: ["Composure"], dc: 11 }] },
               success: { text: "The rail gives way mid-grab. Pure instinct wakes your powers just fast enough to catch you both before the asphalt.", fx: {} },
-              fail: { text: "The rail gives way mid-grab. Pure instinct wakes your powers just fast enough to catch you both before the asphalt—though the landing jar leaves your knees ringing.", fx: { hp: -1 } }
+              fail: null
             }
           ],
           improv: null, counterOffer: null, autoNext: null, next: "pro_metagene_2"
@@ -177,15 +177,15 @@
           options: [
             {
               n: 1, label: "Blunt", desc: "\"I didn't mean to do that. I just didn't want to watch them fall.\"", check: null,
-              success: { text: "Dick nods slowly. \"That's usually how it starts.\"", fx: {} }, fail: null, next: "pro_metagene_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_metagene_3"
             },
             {
               n: 2, label: "Dry", desc: "\"So... am I supposed to get a costume now, or just a good lawyer?\"", check: null,
-              success: { text: "Dick's grin flashes in the dark. \"Let's start with a plan before the tailoring.\"", fx: {} }, fail: null, next: "pro_metagene_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_metagene_3"
             },
             {
               n: 3, label: "Guarded", desc: "\"How long were you watching?\"", check: null,
-              success: { text: "\"Long enough,\" Dick says, dropping down from the perch.", fx: {} }, fail: null, next: "pro_metagene_3"
+              success: { text: "", fx: {} }, fail: null, next: "pro_metagene_3"
             }
           ],
           improv: null, counterOffer: null, autoNext: null, next: "pro_metagene_3"
