@@ -33,6 +33,7 @@
     Pragmatist: ["Green", "Orange", "Violet"],
     Ruthless: ["Yellow", "Red", "Orange"]
   };
+  var PATCH_UP = 2; // HP regained at each chapter start (between-mission patch-up)
 
   var ORIGINS = [
     { name: "Alien Relic", flag: "relic", tagline: "Wrong Place, Wrong Cargo", desc: "A dead-looking off-world slab fuses to you at Berth 7. Dick and Bruce find you before the buyers do." },
@@ -173,7 +174,7 @@
       chapterNum: 0,
       activeMods: [], hpDelay: [], requireSurge: [],
       s3Opening: { bonus: 0, dc: 0 }, suppressB3: false,
-      entered: {}, improvUsed: {}, pendingOffer: null, tierNotice: null
+      entered: {}, improvUsed: {}, pendingOffer: null, tierNotice: null, patchNotice: null
     };
   }
 
@@ -541,6 +542,7 @@
     state.improvUsed = {};
     state.pendingOffer = null;
     state.tierNotice = null;
+    state.patchNotice = null;
     ui.useSurge = false;
     ui.improvPrompt = false;
   }
@@ -548,7 +550,12 @@
   function startChapter(ch) {
     state.chapterNum = ch.num;
     resetMission();
+    // Between missions you patch up: a small fixed recovery keeps HP meaningful through Chapter 33.
+    var before = state.hp;
+    state.hp = clamp(state.hp + PATCH_UP, 0, state.maxHp);
+    if (state.hp > before) state.patchNotice = { sceneId: state.sceneId, amount: state.hp - before, text: "Between missions you patch up: +" + (state.hp - before) + " HP." };
     logPush("=== Chapter " + ch.num + ": " + ch.title + " ===");
+    if (state.patchNotice) logPush(state.patchNotice.text);
   }
 
   function startPrologue(pr) {
@@ -1370,6 +1377,12 @@
       tn.appendChild(el("div", "cond-text", state.tierNotice.text));
       body.appendChild(tn);
     }
+    if (state.patchNotice && state.patchNotice.sceneId === sc.id) {
+      var pn = el("div", "cond-block origin");
+      pn.appendChild(el("span", "chip origin", "PATCH-UP · +" + state.patchNotice.amount + " HP"));
+      pn.appendChild(el("div", "cond-text", state.patchNotice.text));
+      body.appendChild(pn);
+    }
     var ringPending = !!(sc.ring && !state.ringAccepted);
     if (ringPending) body.appendChild(ringPanel(sc));
 
@@ -1570,7 +1583,7 @@
     $("dvDc").textContent = String(10 + draftPowerMod() + 1);
     $("dvFlaw").textContent = fs + " −1";
     var orig = ORIGINS.filter(function (o) { return o.name === draft.origin; })[0];
-    $("originHint").textContent = "Prologue: " + (orig ? orig.tagline + " (" + orig.name + ")" : "") + ". HP = 12 + (Resilience × 2). Power Save DC = 10 + Power Stat + Power Tier. Your −1 ability is your Signature Flaw and triggers an automatic complication beat in every chapter.";
+    $("originHint").textContent = "Prologue: " + (orig ? orig.tagline + " (" + orig.name + ")" : "") + ". HP = 12 + (Resilience × 2). Power Save DC = 10 + Power Stat + Power Tier. Your −1 ability is your Signature Flaw and triggers an automatic complication beat in every chapter. HP carries over between chapters; you patch up 2 HP at the start of each new chapter.";
     validateDraft();
   }
 
