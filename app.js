@@ -33,7 +33,7 @@
     Pragmatist: ["Green", "Orange", "Violet"],
     Ruthless: ["Yellow", "Red", "Orange"]
   };
-  var PATCH_UP = 2; // HP regained at each chapter start (between-mission patch-up)
+  var PATCH_UP = 1; // HP regained at each chapter start (between-mission patch-up)
 
   var ORIGINS = [
     { name: "Alien Relic", flag: "relic", tagline: "Wrong Place, Wrong Cargo", desc: "A dead-looking off-world slab fuses to you at Berth 7. Dick and Bruce find you before the buyers do." },
@@ -1583,7 +1583,7 @@
     $("dvDc").textContent = String(10 + draftPowerMod() + 1);
     $("dvFlaw").textContent = fs + " −1";
     var orig = ORIGINS.filter(function (o) { return o.name === draft.origin; })[0];
-    $("originHint").textContent = "Prologue: " + (orig ? orig.tagline + " (" + orig.name + ")" : "") + ". HP = 12 + (Resilience × 2). Power Save DC = 10 + Power Stat + Power Tier. Your −1 ability is your Signature Flaw and triggers an automatic complication beat in every chapter. HP carries over between chapters; you patch up 2 HP at the start of each new chapter.";
+    $("originHint").textContent = "Prologue: " + (orig ? orig.tagline + " (" + orig.name + ")" : "") + ". HP = 12 + (Resilience × 2). Power Save DC = 10 + Power Stat + Power Tier. Your −1 ability is your Signature Flaw and triggers an automatic complication beat in every chapter. HP carries over between chapters; you patch up 1 HP at the start of each new chapter.";
     validateDraft();
   }
 

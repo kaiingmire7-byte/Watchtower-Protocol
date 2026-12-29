@@ -175,16 +175,18 @@ group("patch-up", () => {
     return { b, before, after: stat(b) };
   };
   const a = finishCh1(5);
-  check("patch-up", "HP carries inside the chapter and +2 HP at next chapter start", a.before.hp === 5 && a.before.surges === 1 && a.after.sceneId === "ch2_s1" && a.after.hp === 7, JSON.stringify({ before: a.before.hp, after: a.after.hp }));
+  check("patch-up", "HP carries inside the chapter and +1 HP at next chapter start", a.before.hp === 5 && a.before.surges === 1 && a.after.sceneId === "ch2_s1" && a.after.hp === 6, JSON.stringify({ before: a.before.hp, after: a.after.hp }));
   check("patch-up", "Surges refill at chapter start", a.after.surges === 2);
-  check("patch-up", "patch-up notice appears on the new chapter's first scene", a.b.el("sceneBody").textContent.includes("PATCH-UP · +2 HP") && a.b.el("sceneBody").textContent.includes("Between missions you patch up: +2 HP."));
-  const b = finishCh1(13);
-  check("patch-up", "patch-up clamps at max HP", b.after.hp === 14, String(b.after.hp));
+  check("patch-up", "patch-up notice appears on the new chapter's first scene", a.b.el("sceneBody").textContent.includes("PATCH-UP · +1 HP") && a.b.el("sceneBody").textContent.includes("Between missions you patch up: +1 HP."));
+  const full = finishCh1(14);
+  check("patch-up", "a full-HP hero stays at max HP", full.after.hp === 14, String(full.after.hp));
+  const near = finishCh1(13);
+  check("patch-up", "patch-up clamps at max HP", near.after.hp === 14, String(near.after.hp));
   const c = finishCh1(0);
-  check("patch-up", "a hero at 0 HP gets back to 2 HP at the next chapter", c.after.hp === 2, String(c.after.hp));
-  const reload = bootState(mk({ sceneId: "ch2_s1", chapterNum: 2, hp: 7, surges: 1, entered: { ch2_s1: true } }));
+  check("patch-up", "a hero at 0 HP gets back to 1 HP at the next chapter", c.after.hp === 1, String(c.after.hp));
+  const reload = bootState(mk({ sceneId: "ch2_s1", chapterNum: 2, hp: 6, surges: 1, entered: { ch2_s1: true } }));
   const rs = stat(reload);
-  check("patch-up", "re-entering a chapter's first scene does not heal again", rs.hp === 7 && rs.surges === 1 && rs.patchNotice === null, JSON.stringify({ hp: rs.hp, surges: rs.surges }));
+  check("patch-up", "re-entering a chapter's first scene does not heal again", rs.hp === 6 && rs.surges === 1 && rs.patchNotice === null, JSON.stringify({ hp: rs.hp, surges: rs.surges }));
 });
 
 // ---------- Ch 11 Bruce Trust Audit ----------
