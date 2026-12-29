@@ -171,7 +171,7 @@
       secrets: { ch1_hid_flicker: false, ch2_hid_core_match: false },
       lockedRing: null, ringOverride: false, ringInfo: null, ringAccepted: false,
       ending: null, ledger: null,
-      chapterNum: 0,
+      chapterNum: 0, prevSceneId: null,
       activeMods: [], hpDelay: [], requireSurge: [],
       s3Opening: { bonus: 0, dc: 0 }, suppressB3: false,
       entered: {}, improvUsed: {}, pendingOffer: null, tierNotice: null, patchNotice: null
@@ -620,6 +620,7 @@
   }
 
   function gotoScene(id) {
+    if (state.sceneId && state.sceneId !== id) state.prevSceneId = state.sceneId;
     state.sceneId = id;
     state.pendingOffer = null;
     state.tierNotice = null;
@@ -1254,6 +1255,7 @@
     choices.innerHTML = "";
     var isLedger = (sc.id === "ch33_s3");
     if (isLedger) return;
+    if (sc.choicePrompt) choices.appendChild(el("div", "choice-prompt", sc.choicePrompt));
 
     var scope = scopeOf(sc);
 
@@ -1365,6 +1367,13 @@
     body.innerHTML = "";
     var isLedger = (sc.id === "ch33_s3");
     if (!isLedger) {
+      // Shared Scene 3 ("Action Choices") has no prose of its own: carry the 3A/3B opening text onto it so the screen is not blank.
+      if (sc.isShared3 && state.prevSceneId) {
+        var prevRef = getRef(state.prevSceneId);
+        if (prevRef && prevRef.scene && !prevRef.scene.isShared3 && /_s3[ab]$/.test(prevRef.scene.id) && prevRef.chapter && ch && prevRef.chapter.num === ch.num) {
+          prevRef.scene.blocks.forEach(function (b) { if (!b.when || condMet(b.when)) body.appendChild(blockNode(b)); });
+        }
+      }
       (sc.blocks || []).forEach(function (b) {
         if (b.when && !condMet(b.when)) return;
         body.appendChild(blockNode(b));

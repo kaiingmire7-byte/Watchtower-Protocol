@@ -270,6 +270,23 @@ group("improv", () => {
   check("improv", "story-only scene shows no Table-Talk slot", buttons(st.el("improvWrap")).length === 0);
 });
 
+// ---------- Scene text: shared Scene 3 carry-over and choice prompts ----------
+group("scene-body", () => {
+  const b = bootState(mk({ sceneId: "ch13_s3a", chapterNum: 13, entered: {} }));
+  check("scene-body", "a Continue scene has no prompt line", countClass(b.el("choices"), "choice-prompt") === 0);
+  clickText(b.el("choices"), "Continue");
+  const s = stat(b);
+  const body = b.el("sceneBody").textContent;
+  check("scene-body", "3A -> shared Scene 3 records the previous scene", s.sceneId === "ch13_s3" && s.prevSceneId === "ch13_s3a", JSON.stringify({ sceneId: s.sceneId, prev: s.prevSceneId }));
+  check("scene-body", "shared Scene 3 shows the 3A opening text instead of an empty body", body.includes("Central City River Bridge, 2:31 PM"), body.slice(0, 100));
+  check("scene-body", "shared Scene 3 shows the doc choice prompt above the options", countClass(b.el("choices"), "choice-prompt") === 1 && b.el("choices").textContent.includes("Drop the Rogues' lock with Tier 2 control"));
+  const b2 = bootState(mk({ sceneId: "ch1_s1", chapterNum: 1, entered: {} }));
+  check("scene-body", "a normal scene shows its choice prompt", countClass(b2.el("choices"), "choice-prompt") === 1 && b2.el("choices").textContent.includes("How do you set the tone before heading out?"));
+  const b4 = bootState(mk({ sceneId: "ch23_s3", chapterNum: 23, prevSceneId: "ch23_s3b", lantern: { Green: 2, Blue: 1 }, entered: {} }));
+  const ringBody = b4.el("sceneBody").textContent;
+  check("scene-body", "Ch 23 shared Scene 3 carries the 3B opening text above the ring panel", ringBody.includes("Coast City Harbor Edge, 6:17 PM") && ringBody.includes("LOCKED RING · GREEN"), ringBody.slice(0, 100));
+});
+
 // ---------- Ch 33 endgames + ledger ----------
 group("ledger", () => {
   const seed = (random) => {
