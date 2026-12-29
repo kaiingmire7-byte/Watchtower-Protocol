@@ -950,7 +950,7 @@
         if (b.t === "say") epi.appendChild(sayRow(b));
         else {
           var p = el("p", "narrative", b.text || "");
-          if (b.kind === "epilogue") { p.style.color = "#fde68a"; p.style.fontWeight = "700"; }
+          if (b.kind === "epilogue") { p.style.color = "#8a2b0a"; p.style.fontWeight = "800"; }
           epi.appendChild(p);
         }
       });
