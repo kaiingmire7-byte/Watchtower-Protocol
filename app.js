@@ -7,6 +7,7 @@
   "use strict";
 
   var SAVE_KEY = "dc_rpg_polarity_v1";
+  var TROPHY_KEY = "dc_rpg_polarity_trophyLog_v1"; // separate Trophy Log: keeps unlocked achievements + Story Flowchart history across Reset
   var DATA = window.WP_DATA || { chapters: [], prologues: [] };
   function flatten(list) {
     var out = [];
@@ -51,6 +52,138 @@
     "Elasticity / Kinetic Rubber": { powerStats: ["Reflex"], signature: "Slingshot Counter", desc: "Stretch, rebound, and return force." },
     "Sonic / Resonance Pulse": { powerStats: ["Composure"], signature: "Harmonic Shatter", desc: "Control sound. Shatter armor from inside." }
   };
+
+  // Concrete per-archetype action copy for options whose data has no `arch` clause map.
+  // Key = sceneId + "#" + option index (0-based) in data.
+  var ARCH_EXTRA = {
+    "ch2_s2#1": {
+      "Radiation / Spectrum Control": "flashes the dock floodlights white and blinds the crew before a hand reaches a weapon",
+      "Magnetism": "rips every pistol and rifle across the dock into a steel crate",
+      "Gravity / Telekinesis": "pins the crew flat to the dock floor before they can reach the beacon",
+      "Density Shifting": "phases through the crate stack and drops the lead gunman before he can fire",
+      "Bio-Signal / Neural Static": "locks every trigger finger stiff until the crew lets go",
+      "Thermal / Heat Siphon": "freezes the gun slides and the beacon's power cell solid",
+      "Elasticity / Kinetic Rubber": "whips the weapons crate clear across the dock in one rebound",
+      "Sonic / Resonance Pulse": "hits a tight pitch that drops the crew to their knees clutching their ears"
+    },
+    "ch2_s3#0": {
+      "Radiation / Spectrum Control": "dials the core's glow down behind a tight shield of bent light until it goes dark",
+      "Magnetism": "pulls the core's firing pin straight out through the housing seam",
+      "Gravity / Telekinesis": "crushes the core's spin to a halt inside its own housing",
+      "Density Shifting": "phases a hand through the sealed housing and pulls the core's fuse",
+      "Bio-Signal / Neural Static": "jams the core's control board with a quiet neural pulse",
+      "Thermal / Heat Siphon": "siphons the core's heat in one slow breath until it cools dead",
+      "Elasticity / Kinetic Rubber": "threads a thin rubber strand through the seam and snaps the fuse clean",
+      "Sonic / Resonance Pulse": "rings the housing at one precise pitch that kills the core's hum"
+    },
+    "ch3_s2#0": {
+      "Radiation / Spectrum Control": "bends the leaking gas into a tight harmless shimmer and clamps the vent",
+      "Magnetism": "slams the vent's steel shutter shut and holds it with a magnetic pull",
+      "Gravity / Telekinesis": "pins the gas cloud to the floor in a heavy well until the vent seals",
+      "Density Shifting": "phases a hand into the valve housing and turns the intake shut from inside",
+      "Bio-Signal / Neural Static": "sends a steady static pulse down the vent line to trip its safety lock",
+      "Thermal / Heat Siphon": "flash-freezes the leak solid and seals the crack in a ring of ice",
+      "Elasticity / Kinetic Rubber": "stretches a rubber seal across the vent mouth and snaps it airtight",
+      "Sonic / Resonance Pulse": "pops the valve's pressure lock with one short harmonic tap"
+    },
+    "ch5_s3#0": {
+      "Radiation / Spectrum Control": "flashes the Talon's lenses white and sends him stumbling into a clear lane",
+      "Magnetism": "pulls the Talon's blade and belt buckles tight to the nearest shelf frame",
+      "Gravity / Telekinesis": "adds weight to the Talon's boots so his lunge dies on the rug",
+      "Density Shifting": "phases through a shelf, turns solid in his path, and stops him cold",
+      "Bio-Signal / Neural Static": "jams the Talon's wrist a half-beat before his next swing",
+      "Thermal / Heat Siphon": "chills the damp air around the Talon until his fingers stiffen",
+      "Elasticity / Kinetic Rubber": "rebounds off a shelf column and trips the Talon flat into an open aisle",
+      "Sonic / Resonance Pulse": "hits a low chord that rattles the Talon's balance and stalls his charge"
+    },
+    "ch24_s2#2": {
+      "Radiation / Spectrum Control": "strobes the commander's visor and slides past him while he flinches",
+      "Magnetism": "yanks the commander's belt rig toward the bulkhead and breaks his stance",
+      "Gravity / Telekinesis": "tugs the commander off-balance with a sideways well while your ring carries you wide",
+      "Density Shifting": "phases through the bulkhead and comes out right behind the commander's beacon",
+      "Bio-Signal / Neural Static": "scrambles the commander's targeting link for one long second",
+      "Thermal / Heat Siphon": "freezes the deck slick under the commander's boots and skates past him",
+      "Elasticity / Kinetic Rubber": "slingshots off the doorframe, pulling the commander's eyes left while your ring goes right",
+      "Sonic / Resonance Pulse": "cracks a sharp note across the commander's audio feed so he turns the wrong way"
+    },
+    "ch26_s1#0": {
+      "Radiation / Spectrum Control": "folds a tight spectrum shield around your mind and cuts the Reach carrier dead",
+      "Magnetism": "grounds the override through your own magnetic field like a lightning rod",
+      "Gravity / Telekinesis": "pins your own body heavy to the deck and refuses the override's pull",
+      "Density Shifting": "turns your body solid as stone so the Reach signal has nothing to move",
+      "Bio-Signal / Neural Static": "rewrites the incoming signal into static and feeds it back down the line",
+      "Thermal / Heat Siphon": "burns the override out of your nerves with a slow siphon of heat",
+      "Elasticity / Kinetic Rubber": "absorbs the override's pulse and rebounds it harmlessly through your ring",
+      "Sonic / Resonance Pulse": "hums one flat note inside your skull until the Reach frequency cancels out"
+    },
+    "ch26_s2#2": {
+      "Radiation / Spectrum Control": "bends a corridor of light and slides behind the breach shield unseen",
+      "Magnetism": "shoves off the shaft's steel walls with a magnetic pull and drops in behind the squad",
+      "Gravity / Telekinesis": "reverses gravity for two heartbeats and falls upward behind their shield",
+      "Density Shifting": "phases through the shaft wall and turns solid behind the squad's shield",
+      "Bio-Signal / Neural Static": "fogs the squad's visor feeds with static as you drop past their blind side",
+      "Thermal / Heat Siphon": "freezes a handhold on the shaft wall and swings behind the shield",
+      "Elasticity / Kinetic Rubber": "stretches from one shaft rail to the other and slings behind the shield",
+      "Sonic / Resonance Pulse": "throws a soft echo off the far wall and slips behind the squad while they turn to it"
+    },
+    "ch28_s2#1": {
+      "Radiation / Spectrum Control": "times a tight spectrum catch to every ripple she redirects",
+      "Magnetism": "pulls the loose ripples onto one steel rigging line she can seal",
+      "Gravity / Telekinesis": "holds the stray ripples in a small well until her spell closes over them",
+      "Density Shifting": "phases your arm into the ripple and turns solid to catch it clean",
+      "Bio-Signal / Neural Static": "senses her spell's rhythm and matches each pulse with a steady static hum",
+      "Thermal / Heat Siphon": "siphons the cold-air ripple into your ring hand and balances it out",
+      "Elasticity / Kinetic Rubber": "stretches with her timing and rebounds each ripple back into the circle",
+      "Sonic / Resonance Pulse": "echoes her incantation at the same pitch so the stray ripples fall into line"
+    },
+    "ch29_s2#2": {
+      "Radiation / Spectrum Control": "bends the Reach wavelength into harmless moonlight and lets the Green take hold",
+      "Magnetism": "pulls the alien frequency out through the iron in your blood and into the earth",
+      "Gravity / Telekinesis": "lets the Reach pulse fall heavy and sink harmlessly into the swamp floor",
+      "Density Shifting": "phases the alien wire out of your body and lets it fall through the roots",
+      "Bio-Signal / Neural Static": "lets the Green rewrite your pulse until the Reach frequency has nothing left to grip",
+      "Thermal / Heat Siphon": "drains the Reach's hot hum into the cold spring water until it goes silent",
+      "Elasticity / Kinetic Rubber": "lets the alien wire stretch thin and snap clean against the roots",
+      "Sonic / Resonance Pulse": "matches the Green's heartbeat note until the Reach frequency goes quiet"
+    },
+    "ch30_s2#0": {
+      "Radiation / Spectrum Control": "matches your clean spectrum to the golden rings until their light lines up dead still",
+      "Magnetism": "pulls the drifting rings into a perfect magnetic circle around the astrolabe",
+      "Gravity / Telekinesis": "settles each ring into a calm orbit that mirrors Fate's golden geometry",
+      "Density Shifting": "turns your hands solid and guides each ring into its slot with a steady touch",
+      "Bio-Signal / Neural Static": "steadies your pulse to the astrolabe's rhythm so every ring locks in step",
+      "Thermal / Heat Siphon": "balances the cold and heat in the room until the rings stop trembling",
+      "Elasticity / Kinetic Rubber": "stretches a thin strand between the rings and eases them into alignment",
+      "Sonic / Resonance Pulse": "sounds one clean note that brings every ring to rest at the same pitch"
+    }
+  };
+
+  // Achievements: unlocked into state.achievements and mirrored to the Trophy Log.
+  var ACHIEVEMENTS = [
+    { id: "origin_story", name: "Origin Story", group: "Story", desc: "Complete your Origin Prologue and step into Chapter 1." },
+    { id: "clean_alley_intercept", name: "Clean Alley Intercept", group: "Story", desc: "Clear Chapter 1 Scene 2 cleanly and reach Scene 3A." },
+    { id: "first_night_out", name: "First Night Out", group: "Story", desc: "Clear Chapter 1 and reach Chapter 2." },
+    { id: "watchtower_arrival", name: "On the Watchtower Deck", group: "Story", desc: "Reach Chapter 11: The Watchtower." },
+    { id: "tower_of_babel_survivor", name: "Tower of Babel Survivor", group: "Story", desc: "Survive Chapter 12: Tower of Babel and reach Chapter 13." },
+    { id: "darkseid_survivor", name: "Darkseid Is... Survived", group: "Story", desc: "Clear Chapter 32 and reach Chapter 33: The Final Choice." },
+    { id: "tier2_breakthrough", name: "Tier 2 Breakthrough", group: "Story", desc: "Reach Power Control Tier 2 in Chapter 7." },
+    { id: "tier5_apex", name: "Tier 5 Apex", group: "Story", desc: "Reach Power Control Tier 5 in Chapter 31." },
+    { id: "ring_lock", name: "Ring Lock", group: "Story", desc: "Accept your Lantern Ring in Chapter 23." },
+    { id: "scene_3a_clear", name: "Clean Entry (3A)", group: "Branches", desc: "Reach any Scene 3A branch after a clean Scene 2." },
+    { id: "scene_3b_clear", name: "Rough Landing (3B)", group: "Branches", desc: "Reach any Scene 3B branch after a rough Scene 2." },
+    { id: "both_branches", name: "Both Sides of the Story", group: "Branches", desc: "See both a 3A branch and a 3B branch." },
+    { id: "counter_offer_saved", name: "Last-Second Save", group: "Branches", desc: "Spend a Heroic Surge to save a failed Counter-Offer." },
+    { id: "ending_paragon", name: "Paragon", group: "Endings", desc: "Reach THE PARAGON ending." },
+    { id: "ending_wildcard", name: "Wildcard", group: "Endings", desc: "Reach THE WILDCARD ending." },
+    { id: "ending_threat", name: "Threat", group: "Endings", desc: "Reach THE THREAT ending." },
+    { id: "zero_casualty_run", name: "Zero-Casualty Run", group: "Endings", desc: "Finish the campaign with zero casualties on the ledger." },
+    { id: "all_endings", name: "Trinity of Endings", group: "Endings", desc: "Unlock all three endings across runs." },
+    { id: "natural_twenty", name: "Natural 20", group: "Feats", desc: "Roll a natural 20 on any check." },
+    { id: "table_talk", name: "Table-Talk", group: "Feats", desc: "Land a Table-Talk / Improv in any scene." },
+    { id: "full_trust", name: "Full Confidence", group: "Feats", desc: "Reach 100% League Trust." }
+  ];
+  var ACH_BY_ID = {};
+  ACHIEVEMENTS.forEach(function (a) { ACH_BY_ID[a.id] = a; });
 
   var ARRAY_TOKENS = [
     { id: "p3", label: "+3", v: 3 }, { id: "p2", label: "+2", v: 2 },
@@ -174,11 +307,20 @@
       chapterNum: 0, prevSceneId: null,
       activeMods: [], hpDelay: [], requireSurge: [],
       s3Opening: { bonus: 0, dc: 0 }, suppressB3: false,
-      entered: {}, improvUsed: {}, pendingOffer: null, tierNotice: null, patchNotice: null
+      entered: {}, improvUsed: {}, pendingOffer: null, tierNotice: null, patchNotice: null,
+      // new systems: persistent achievements + story flowchart history + pending reaction beat
+      achievements: {},
+      flowchart: { visited: {}, choices: [], endings: {} },
+      pendingBeat: null
     };
   }
 
-  function uiState() { return { banner: null, useSurge: false, improvPrompt: false }; }
+  function uiState() {
+    return {
+      banner: null, useSurge: false, improvPrompt: false,
+      sheetTab: "hero", toastQueue: [], toastVisible: false, toastTimer: null, lastToast: ""
+    };
+  }
 
   var state = loadState();
   var ui = uiState();
@@ -192,7 +334,64 @@
         if (saved && typeof saved === "object") return migrate(saved);
       }
     } catch (e) { /* ignore corrupt saves */ }
-    return freshState();
+    var blank = freshState();
+    mergeTrophyLog(blank);
+    return blank;
+  }
+
+  // -----------------------------------------------------------------------------------
+  // Trophy Log (separate localStorage key): achievements + Story Flowchart history survive Reset
+  // -----------------------------------------------------------------------------------
+  function readTrophyLog() {
+    try {
+      var raw = null;
+      try { raw = localStorage.getItem(TROPHY_KEY); } catch (e) { raw = null; }
+      if (!raw) return null;
+      var t = JSON.parse(raw);
+      return (t && typeof t === "object") ? t : null;
+    } catch (e) { return null; }
+  }
+
+  function mergeTrophyLog(s) {
+    if (!s) return s;
+    if (!s.achievements || typeof s.achievements !== "object") s.achievements = {};
+    if (!s.flowchart || typeof s.flowchart !== "object") s.flowchart = { visited: {}, choices: [], endings: {} };
+    if (!s.flowchart.visited) s.flowchart.visited = {};
+    if (!Array.isArray(s.flowchart.choices)) s.flowchart.choices = [];
+    if (!s.flowchart.endings) s.flowchart.endings = {};
+    var t = readTrophyLog();
+    if (!t) return s;
+    Object.keys(t.achievements || {}).forEach(function (k) {
+      if (!s.achievements[k]) s.achievements[k] = t.achievements[k];
+    });
+    Object.keys(t.visited || {}).forEach(function (k) { if (t.visited[k]) s.flowchart.visited[k] = true; });
+    Object.keys(t.endings || {}).forEach(function (k) {
+      if (!s.flowchart.endings[k]) s.flowchart.endings[k] = t.endings[k];
+    });
+    (t.choices || []).forEach(function (c) {
+      if (!c) return;
+      var key = c.sceneId + "|" + c.kind + "|" + c.oi + "|" + c.label + "|" + c.result;
+      var dup = s.flowchart.choices.some(function (x) {
+        return (x.sceneId + "|" + x.kind + "|" + x.oi + "|" + x.label + "|" + x.result) === key;
+      });
+      if (!dup) s.flowchart.choices.push(c);
+    });
+    return s;
+  }
+
+  function writeTrophyLog() {
+    try {
+      var hasAch = state && state.achievements && Object.keys(state.achievements).length;
+      var hasFlow = state && state.flowchart && (Object.keys(state.flowchart.visited || {}).length || (state.flowchart.choices || []).length);
+      if (!hasAch && !hasFlow) return;
+      localStorage.setItem(TROPHY_KEY, JSON.stringify({
+        achievements: state.achievements || {},
+        visited: state.flowchart.visited || {},
+        choices: state.flowchart.choices || [],
+        endings: state.flowchart.endings || {},
+        updatedAt: new Date().toISOString()
+      }));
+    } catch (e) { /* storage unavailable */ }
   }
 
   function migrate(saved) {
@@ -208,6 +407,14 @@
     s.s3Opening = Object.assign({}, base.s3Opening, saved.s3Opening || {});
     s.entered = Object.assign({}, saved.entered || {});
     s.improvUsed = Object.assign({}, saved.improvUsed || {});
+    s.achievements = Object.assign({}, saved.achievements || {});
+    var savedFlow = saved.flowchart || {};
+    s.flowchart = {
+      visited: Object.assign({}, savedFlow.visited || {}),
+      choices: Array.isArray(savedFlow.choices) ? savedFlow.choices.slice() : [],
+      endings: Object.assign({}, savedFlow.endings || {})
+    };
+    s.pendingBeat = saved.pendingBeat || null;
     if (!Array.isArray(s.log)) s.log = [];
     if (!Array.isArray(s.activeMods)) s.activeMods = [];
     if (!Array.isArray(s.hpDelay)) s.hpDelay = [];
@@ -232,11 +439,13 @@
       }
       if (!ARCHETYPES[s.profile.archetype]) s.profile.archetype = "Magnetism";
     }
+    mergeTrophyLog(s);
     return s;
   }
 
   function saveState() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+    writeTrophyLog();
   }
 
   // -----------------------------------------------------------------------------------
@@ -313,6 +522,170 @@
     if (p >= g && p >= r) return "Paragon";
     if (g >= r) return "Pragmatist";
     return "Ruthless";
+  }
+
+  // -----------------------------------------------------------------------------------
+  // Archetype-specific copy, reaction beats, achievements & flowchart records
+  // -----------------------------------------------------------------------------------
+  function archName() { return state.profile.archetype || ""; }
+
+  // Replace generic "your Archetype" wording with the hero's chosen Archetype.
+  function personalize(text) {
+    var s = String(text == null ? "" : text);
+    var a = state.profile.archetype;
+    if (a) s = s.replace(/\byour (?:Power )?[Aa]rchetype\b/g, "your " + a);
+    return s;
+  }
+  function capFirst(s) {
+    s = String(s || "");
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+  function clauseSentence(clause) {
+    var c = String(clause || "").trim();
+    if (!c) return "";
+    c = c.replace(/[.!?]+$/, "");
+    return capFirst(c) + ".";
+  }
+  function archClauseFor(option, sc) {
+    var a = state.profile.archetype;
+    if (!a) return "";
+    if (option && option.success && option.success.arch && option.success.arch[a]) return String(option.success.arch[a]).trim();
+    if (sc && option) {
+      var oi = (sc.options || []).indexOf(option);
+      var extra = ARCH_EXTRA[sc.id + "#" + oi];
+      if (extra && extra[a]) return String(extra[a]).trim();
+    }
+    return "";
+  }
+  function archReplyLine(option, sc) {
+    var a = archName();
+    var clause = archClauseFor(option, sc);
+    if (!a || !clause) return "";
+    return a + " " + String(clause).replace(/[.!?]+$/, "") + ".";
+  }
+  function optionLabelFor(o) {
+    var s = String((o && o.label) || "");
+    var a = state.profile.archetype;
+    if (!a) return s;
+    return s.replace(/your Archetype/ig, a).replace(/\bArchetype\b/g, a);
+  }
+  function optionDescFor(o, sc) {
+    var a = state.profile.archetype;
+    var raw = String((o && o.desc) || "").trim();
+    var clause = archClauseFor(o, sc);
+    if (a && clause) {
+      var cs = String(clause).replace(/[.!?]+$/, "");
+      if (!raw || /archetype/i.test(raw)) return a + " — " + cs + ".";
+      return personalize(raw) + " " + a + " — " + cs + ".";
+    }
+    return personalize(raw);
+  }
+  function heroCode() {
+    var n = String(state.profile.heroName || "").trim();
+    if (!n) return "YOU";
+    var parts = n.split(/\s+/);
+    var code = parts[0].charAt(0) + (parts[1] ? parts[1].charAt(0) : (parts[0].charAt(1) || ""));
+    return code.toUpperCase() || "YOU";
+  }
+  function pickSpeaker(sc) {
+    var says = ((sc && sc.blocks) || []).filter(function (b) { return b.t === "say" && (!b.when || condMet(b.when)); });
+    if (says.length) {
+      var s = says[says.length - 1];
+      return { name: s.name || "Scene", who: s.who || "", code: s.code || "??" };
+    }
+    return { name: state.profile.heroName || "You", who: "hero", code: heroCode() };
+  }
+  function noteTone(n) {
+    var t = String(n || "");
+    if (/^[-−]/.test(t)) return "bad";
+    if (/^\+/.test(t)) return "good";
+    if (/need a Surge|penalty|from Scene|from next|next check/i.test(t)) return "bad";
+    return "info";
+  }
+
+  // Add a taken choice / branch record to the Story Flowchart history.
+  function recordChoice(sceneId, kind, label, result, next, oi) {
+    if (!state.flowchart) state.flowchart = { visited: {}, choices: [], endings: {} };
+    var ref = getRef(sceneId);
+    state.flowchart.choices.push({
+      sceneId: sceneId,
+      ch: ref && ref.chapter ? ref.chapter.num : 0,
+      kind: kind || "option",
+      oi: (typeof oi === "number" ? oi : -1),
+      label: label || "",
+      result: result || "PASS",
+      next: next || null,
+      at: new Date().toISOString()
+    });
+    if (state.flowchart.choices.length > 400) state.flowchart.choices.splice(0, state.flowchart.choices.length - 400);
+  }
+
+  function queueToast(def) {
+    ui.toastQueue.push(def);
+    if (!ui.toastVisible) pumpToast();
+  }
+  function pumpToast() {
+    var box = $("achToast");
+    if (!box) return;
+    if (!ui.toastQueue.length) {
+      ui.toastVisible = false;
+      box.classList.remove("show");
+      box.textContent = "";
+      if (box.removeAttribute) box.removeAttribute("data-achievement");
+      return;
+    }
+    var def = ui.toastQueue.shift();
+    ui.toastVisible = true;
+    ui.lastToast = def.name;
+    box.innerHTML = "";
+    box.appendChild(el("span", "toast-tag", "ACHIEVEMENT UNLOCKED"));
+    box.appendChild(el("span", "toast-name", def.name));
+    box.setAttribute("data-achievement", def.id);
+    box.classList.add("show");
+    if (typeof setTimeout === "function") {
+      if (ui.toastTimer && typeof clearTimeout === "function") clearTimeout(ui.toastTimer);
+      ui.toastTimer = setTimeout(function () { ui.toastTimer = null; pumpToast(); }, 3400);
+    }
+  }
+  function unlockAch(id) {
+    var def = ACH_BY_ID[id];
+    if (!def || !state.created) return false;
+    if (!state.achievements) state.achievements = {};
+    if (state.achievements[id]) return false;
+    state.achievements[id] = new Date().toISOString();
+    logPush("Achievement unlocked: " + def.name);
+    queueToast(def);
+    writeTrophyLog();
+    return true;
+  }
+  function checkAchievements() {
+    if (!state.created) return;
+    var v = (state.flowchart && state.flowchart.visited) || {};
+    if (v.ch1_s1) unlockAch("origin_story");
+    if (v.ch1_s3a) unlockAch("clean_alley_intercept");
+    if (v.ch2_s1) unlockAch("first_night_out");
+    if (v.ch11_s1) unlockAch("watchtower_arrival");
+    if (v.ch13_s1) unlockAch("tower_of_babel_survivor");
+    if (v.ch33_s1) unlockAch("darkseid_survivor");
+    if (Number(state.powerTier) >= 2) unlockAch("tier2_breakthrough");
+    if (Number(state.powerTier) >= 5) unlockAch("tier5_apex");
+    var keys = Object.keys(v);
+    var hasA = keys.some(function (id) { return /_s3a$/.test(id); });
+    var hasB = keys.some(function (id) { return /_s3b$/.test(id); });
+    if (hasA) unlockAch("scene_3a_clear");
+    if (hasB) unlockAch("scene_3b_clear");
+    if (hasA && hasB) unlockAch("both_branches");
+    if (state.ringAccepted && state.lockedRing) unlockAch("ring_lock");
+    var ends = (state.flowchart && state.flowchart.endings) || {};
+    if (ends["THE PARAGON"]) unlockAch("ending_paragon");
+    if (ends["THE WILDCARD"]) unlockAch("ending_wildcard");
+    if (ends["THE THREAT"]) unlockAch("ending_threat");
+    if (ends["THE PARAGON"] && ends["THE WILDCARD"] && ends["THE THREAT"]) unlockAch("all_endings");
+    if (ends["THE PARAGON"] || ends["THE WILDCARD"] || ends["THE THREAT"]) {
+      var anyCas = Object.keys(FLAG_META).some(function (k) { return FLAG_META[k].kind === "casualty" && getFlag(k); });
+      if (!anyCas) unlockAch("zero_casualty_run");
+    }
+    if (Number(state.leagueTrust) >= 100) unlockAch("full_trust");
   }
 
   // -----------------------------------------------------------------------------------
@@ -493,6 +866,7 @@
       state.requireSurge = state.requireSurge.filter(function (r) { return !(r.source === "flaw" && r.scope === cf); });
       notes.push("Signature Flaw penalty (" + scopeLabel(cf) + " and next check) removed");
     }
+    checkAchievements();
     return notes;
   }
 
@@ -526,6 +900,7 @@
       state.powerTier = n;
       state.tierNotice = { sceneId: state.sceneId, tier: n, text: "Power Control Tier " + n + " unlocked — +" + (n - 1) + " to Power Save DC and upgraded signature control." };
       logPush("Power Control Tier " + n + " unlocked.");
+      checkAchievements();
     }
   }
 
@@ -594,6 +969,8 @@
     var sc = ref.scene;
     if (!state.entered[sc.id]) {
       state.entered[sc.id] = true;
+      if (!state.flowchart) state.flowchart = { visited: {}, choices: [], endings: {} };
+      state.flowchart.visited[sc.id] = true;
       if (ref.chapter) {
         if (sc.onEnter && sc.onEnter.tier) setTier(Number(sc.onEnter.tier));
         applyHpDelay(sc);
@@ -616,6 +993,7 @@
         state.ringAccepted = false;
       }
     }
+    checkAchievements();
     saveState();
   }
 
@@ -623,6 +1001,7 @@
     if (state.sceneId && state.sceneId !== id) state.prevSceneId = state.sceneId;
     state.sceneId = id;
     state.pendingOffer = null;
+    state.pendingBeat = null;
     state.tierNotice = null;
     ui.useSurge = false;
     ui.improvPrompt = false;
@@ -649,8 +1028,12 @@
   function goLedger() {
     state.sceneId = "ch33_s3";
     state.pendingOffer = null;
+    state.pendingBeat = null;
     state.entered["ch33_s3"] = true;
+    if (!state.flowchart) state.flowchart = { visited: {}, choices: [], endings: {} };
+    state.flowchart.visited["ch33_s3"] = true;
     if (!state.ledger) state.ledger = buildLedger();
+    checkAchievements();
     saveState();
     render();
     scrollTop();
@@ -675,6 +1058,135 @@
     }
     ui.banner = null;
     gotoScene(target);
+  }
+
+  // -----------------------------------------------------------------------------------
+  // Reaction Beat card: every resolved check or dialog pick lands here before the next scene
+  // -----------------------------------------------------------------------------------
+  function buildBeat(opts) {
+    var sc = opts.sc || {};
+    var res = opts.roll ? opts.roll.res : null;
+    var adv = !!(opts.roll && opts.roll.adv);
+    var b = {
+      sceneId: sc.id || state.sceneId,
+      kind: opts.kind || "option",
+      optionLabel: opts.optionLabel || "",
+      result: opts.result || "story",
+      title: opts.title || "",
+      speaker: opts.speaker || pickSpeaker(sc),
+      reply: opts.reply || "",
+      rollLine: res ? rollSentence(res, adv) : "",
+      roll: res || null,
+      usedAdv: adv,
+      deltas: (opts.notes || []).slice(),
+      consequences: [],
+      next: opts.next || null,
+      offerPending: !!opts.offerPending,
+      ending: opts.ending || null
+    };
+    if (sc && sc.flaw) {
+      var fv = sc.flaw.variants ? sc.flaw.variants[flawStat()] : null;
+      b.consequences.push({
+        tone: "flaw",
+        tag: "SIGNATURE FLAW · " + flawStat() + " −1",
+        text: "Triggered automatically in this scene" + (fv && fv.cost ? ": " + fv.cost : ".")
+      });
+    }
+    if (b.result === "fail") {
+      b.consequences.push({ tone: "bad", tag: "COMPLICATION", text: opts.complication || "The failed result above lands in full. No extra Complication is added." });
+    } else if (b.result === "mixed") {
+      b.consequences.push({ tone: "bad", tag: "MIXED RESULT", text: opts.complication || "The roll missed the DC, so only a partial success applies." });
+    }
+    return b;
+  }
+
+  function beatContinueLabel(b) {
+    if (b.kind === "improv" || b.kind === "ring") return "Continue";
+    if (b.offerPending) return "Continue — Counter-Offer";
+    if (b.next === "__ledger__") return "Continue — Final Ledger";
+    if (b.next === "__next__") return "Continue — Next Chapter";
+    if (b.next) {
+      var r = getRef(b.next);
+      if (r && r.scene) return "Continue — " + (r.scene.label || "Next Scene");
+    }
+    return "Continue";
+  }
+
+  function beatCard(b) {
+    var tone = b.result === "fail" ? "fail" : b.result === "mixed" ? "mixed" : b.result === "story" ? "story" : "success";
+    var card = el("div", "beat-card " + tone);
+    card.id = "beatCard";
+    card.setAttribute("data-beat-kind", b.kind);
+    card.setAttribute("data-beat-result", b.result);
+    var head = el("div", "beat-head");
+    head.appendChild(el("span", "beat-kicker", "RESULT BEAT · " + (b.optionLabel || "Choice")));
+    head.appendChild(el("span", "beat-result", b.result === "pass" ? "SUCCESS" : b.result === "fail" ? "FAILURE" : b.result === "mixed" ? "MIXED" : "CHOICE LOGGED"));
+    card.appendChild(head);
+    if (b.title) card.appendChild(el("div", "beat-title", b.title));
+    var reply = el("div", "beat-reply");
+    reply.appendChild(sayRow({ t: "say", name: b.speaker.name, who: b.speaker.who, code: b.speaker.code, text: b.reply }));
+    card.appendChild(reply);
+    if (b.rollLine) {
+      var rw = el("div", "beat-roll");
+      rw.appendChild(el("span", "beat-label", b.usedAdv ? "DICE / DC BREAKDOWN · ADVANTAGE (1 SURGE SPENT)" : "DICE / DC BREAKDOWN"));
+      rw.appendChild(el("div", "beat-roll-line", b.rollLine + (b.roll && b.roll.crit ? " CRITICAL SUCCESS!" : b.roll && b.roll.fumble ? " CRITICAL FAILURE — POWER SURGE!" : "")));
+      card.appendChild(rw);
+    }
+    if (b.deltas && b.deltas.length) {
+      var dw = el("div", "beat-deltas");
+      dw.appendChild(el("span", "beat-label", "METER DELTAS"));
+      var chips = el("div", "beat-chips");
+      b.deltas.forEach(function (n) { chips.appendChild(el("span", "beat-chip " + noteTone(n), n)); });
+      dw.appendChild(chips);
+      card.appendChild(dw);
+    }
+    if (b.consequences && b.consequences.length) {
+      var cw = el("div", "beat-cons");
+      cw.appendChild(el("span", "beat-label", "FLAW / COMPLICATION"));
+      b.consequences.forEach(function (c) {
+        var row = el("div", "beat-consequence " + (c.tone || "bad"));
+        row.appendChild(el("span", "beat-con-tag", c.tag));
+        row.appendChild(el("span", "beat-con-text", c.text));
+        cw.appendChild(row);
+      });
+      card.appendChild(cw);
+    }
+    var go = el("button", "continue-btn beat-continue");
+    go.type = "button";
+    go.id = "btnBeatContinue";
+    go.textContent = beatContinueLabel(b) + " →";
+    go.addEventListener("click", dismissBeat);
+    card.appendChild(go);
+    return card;
+  }
+
+  function renderBeat(active) {
+    var wrap = $("beatWrap");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    if (!active || !state.pendingBeat) { wrap.style.display = "none"; return; }
+    wrap.style.display = "flex";
+    wrap.appendChild(beatCard(state.pendingBeat));
+  }
+
+  function dismissBeat() {
+    var b = state.pendingBeat;
+    if (!b) return;
+    state.pendingBeat = null;
+    if (b.kind === "endgame") {
+      var ref = getRef("ch33_s2");
+      var e = null;
+      if (ref && ref.scene && ref.scene.endgames) {
+        e = ref.scene.endgames.filter(function (x) { return x.ending === b.ending; })[0] || null;
+      }
+      state.ending = b.ending;
+      state.ledger = buildLedger(e || { n: 0, letter: "", ending: b.ending, label: b.optionLabel, desc: "", requirement: "", check: null, outcomeBlocks: [] }, b.roll);
+      goLedger();
+      return;
+    }
+    if (b.next) { navigateTo(b.next); return; }
+    saveState();
+    render();
   }
 
   // -----------------------------------------------------------------------------------
@@ -707,7 +1219,19 @@
 
   function acceptRing() {
     state.ringAccepted = true;
-    logPush("Ring accepted: " + state.lockedRing + " (" + (COLOR_INFO[state.lockedRing] || {}).aspect + ").");
+    var ref = getRef(state.sceneId);
+    var sc = ref ? ref.scene : null;
+    var color = state.lockedRing;
+    logPush("Ring accepted: " + color + " (" + (COLOR_INFO[color] || {}).aspect + ").");
+    state.pendingBeat = buildBeat({
+      kind: "ring", sc: sc, optionLabel: "Accept the " + color + " Ring", result: "story",
+      title: "RING LOCKED · " + String(color).toUpperCase() + " — " + ((COLOR_INFO[color] || {}).aspect || ""),
+      reply: personalize(ringLineFor(color, sc)),
+      notes: ["Locked Ring: " + color + " (" + ((COLOR_INFO[color] || {}).aspect || "") + ")"],
+      next: null
+    });
+    recordChoice(sc ? sc.id : state.sceneId, "ring", "Accept the " + color + " Ring", "PASS", null, -1);
+    checkAchievements();
     saveState(); render();
   }
 
@@ -721,25 +1245,29 @@
     var total = roll + mod;
     var passed = crit ? true : (fumble ? false : total >= dc);
     var old = state.lockedRing;
+    var res = { rolls: [roll], kept: roll, total: total, dc: dc, mod: mod, stat: "Composure", passed: passed, crit: crit, fumble: fumble };
+    var reply;
     if (passed) {
       state.lockedRing = "Green";
       state.ringOverride = true;
       state.ringAccepted = true;
-      ui.banner = {
-        title: "WILLPOWER OVERRIDE · SUCCESS · Composure Check (" + total + " vs DC " + dc + ")",
-        detail: "d20 (" + roll + ") + Composure (" + signed(mod) + ") = " + total + ". You plant your feet against the pull and force your will straight through the light. The " + old + " urge burns away. Emerald hard-light locks around your knuckles. \"You have the ability to overcome great fear.\"",
-        fx: "Locked Ring: Green (Willpower) — Green Willpower Override", fail: false, mixed: false
-      };
+      reply = "You plant your feet against the pull and force your will straight through the light. The " + old + " urge burns away. Emerald hard-light locks around your knuckles. \"You have the ability to overcome great fear.\"";
       logPush("Ring Selection override: Composure PASS (" + total + " vs DC " + dc + ") — locked Green.");
     } else {
       state.ringAccepted = true;
-      ui.banner = {
-        title: "OVERRIDE FAILED · " + String(old).toUpperCase() + " LOCKS ON",
-        detail: "d20 (" + roll + ") + Composure (" + signed(mod) + ") = " + total + " vs DC " + dc + ". Your hand shakes, but the ring's pull settles. " + ringLineFor(old, sc),
-        fx: "Locked Ring stays " + old, fail: true, mixed: false
-      };
+      reply = "Your hand shakes, but the ring's pull settles. " + personalize(ringLineFor(old, sc));
       logPush("Ring Selection override: Composure FAIL (" + total + " vs DC " + dc + ") — locked " + old + ".");
     }
+    state.pendingBeat = buildBeat({
+      kind: "ring", sc: sc, optionLabel: passed ? "Green Willpower Override" : "Green Willpower Override (failed)",
+      result: passed ? "pass" : "fail",
+      title: (passed ? "WILLPOWER OVERRIDE · SUCCESS" : "OVERRIDE FAILED · " + String(old).toUpperCase() + " LOCKS ON") + " · Composure Check (" + total + " vs DC " + dc + ")",
+      reply: reply, notes: ["Locked Ring: " + state.lockedRing + (passed ? " — Willpower Override" : " stays")],
+      next: null, roll: { res: res, adv: false }
+    });
+    if (crit) unlockAch("natural_twenty");
+    recordChoice(sc ? sc.id : state.sceneId, "ring", "Attempt Green Willpower Override", passed ? "PASS" : "FAIL", null, -1);
+    checkAchievements();
     saveState(); render(); scrollTop();
   }
 
@@ -747,13 +1275,23 @@
   // Choices, improv, offers, endgames
   // -----------------------------------------------------------------------------------
   function checkBadge(option, scope, applyOpening) {
-    if (!option.check) return { html: '<span class="dc-badge story">Story</span>' };
+    var storyTip = "Story choice: no dice roll. Your pick applies its effects, then a reaction beat shows before the next scene.";
+    if (!option.check) return { story: true, text: "Story", tip: storyTip };
     var adj = adjustedOptions(option.check, scope, applyOpening).sort(byScore);
-    if (!adj.length) return { html: '<span class="dc-badge story">Story</span>' };
+    if (!adj.length) return { story: true, text: "Story", tip: storyTip };
     var uniq = [];
     adj.forEach(function (o) { if (!uniq.some(function (u) { return u.stat === o.stat && u.dc === o.dc; })) uniq.push(o); });
-    var shown = uniq.slice(0, 2).map(function (o) { return o.stat + " " + signed(o.mod) + " · DC " + o.dc; }).join(" / ");
-    return { html: '<span class="dc-badge">' + esc(shown) + "</span>" };
+    var lanes = uniq.slice(0, 2);
+    var shown = lanes.map(function (o) { return o.stat + " " + signed(o.mod) + " · DC " + o.dc; }).join(" OR ");
+    var tip = lanes.length > 1
+      ? "OR lanes: roll 1d20 + Stat vs DC. " + lanes.map(function (o) { return o.stat + " (" + signed(o.mod) + ") vs DC " + o.dc; }).join(" OR ") + ". The engine rolls the lane with the best chance."
+      : "Roll 1d20 + " + lanes[0].stat + " (" + signed(lanes[0].mod) + ") vs DC " + lanes[0].dc + ". Meet or beat the DC to pass.";
+    return { story: false, text: shown, tip: tip };
+  }
+  function badgeNode(b) {
+    var span = el("span", "dc-badge" + (b.story ? " story" : ""), b.text || "");
+    if (b.tip) span.setAttribute("title", b.tip);
+    return span;
   }
 
   function chooseOption(option) {
@@ -762,6 +1300,8 @@
     var sc = ref.scene, ch = ref.chapter, scope = scopeOf(sc);
     if (optionLocked(option, scope)) return;
     ui.banner = null;
+    var oi = (sc.options || []).indexOf(option);
+    var label = optionLabelFor(option);
 
     var res = null, usedAdv = false, outcome = option.success, mixed = false, chosen = null;
     if (option.check) {
@@ -781,32 +1321,49 @@
     if (!outcome) outcome = option.success || { text: "", fx: {}, next: null };
 
     var notes = applyFx(outcome.fx || {}, "choice");
-    var archClause = (outcome.arch && outcome.arch[state.profile.archetype]) ? outcome.arch[state.profile.archetype] : "";
-    var outText = (outcome.text || "").trim();
-    if (archClause) outText = (outText ? outText + " " : "") + archClause + ".";
+    var result = res ? (mixed ? "mixed" : (res.passed ? "pass" : "fail")) : "story";
+    var outText = personalize((outcome.text || "").trim());
+    var archLine = (result === "pass" || result === "mixed" || result === "story") ? archReplyLine(option, sc) : "";
+    if (archLine) outText = outText ? outText + " " + archLine : archLine;
+    if (!outText) outText = personalize((option.desc || "").trim());
+    if (!outText) {
+      outText = result === "fail" ? "It slips. You scramble to recover."
+        : result === "mixed" ? "Half-right. You take what you can get."
+          : result === "story" ? "You make the call."
+            : "You pull it off.";
+    }
 
     var tag = ch ? ("Ch " + ch.num) : "Prologue";
+    var title;
     if (res) {
-      var title = mixed
+      title = mixed
         ? "MIXED RESULT · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")"
         : (res.passed ? "SUCCESS" : "FAILURE") + " · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")";
-      var detail = rollSentence(res, usedAdv) + (res.crit ? " Critical Success!" : "") + (res.fumble ? " Critical Failure — Power Surge!" : "") + (outText ? " " + outText : "");
-      ui.banner = { title: title, detail: detail, fx: notes.join(" · "), fail: !res.passed && !mixed, mixed: mixed };
-      logPush(tag + " · " + option.label + ": " + (res.passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
     } else {
-      if (outText || notes.length) ui.banner = { title: "CHOICE LOGGED · " + option.label, detail: outText, fx: notes.join(" · "), fail: false };
-      logPush(tag + " · " + option.label + ": choice" + (notes.length ? " → " + notes.join(", ") : ""));
+      title = "DIALOG PICK · " + label;
     }
 
     var sceneFallbackNext = sc.next || null;
-    if (option.fail && res && !res.passed && outcome.offer && sc.counterOffer) {
-      state.pendingOffer = { sceneId: sc.id, next: outcome.next || option.next || sceneFallbackNext || null, label: option.label };
-      saveState(); render(); scrollTop();
-      return;
-    }
-
+    var offerPending = !!(option.fail && res && !res.passed && outcome.offer && sc.counterOffer);
     var target = (outcome && outcome.next) || (option.success && option.success.next) || option.next || sceneFallbackNext;
-    navigateTo(target);
+
+    state.pendingBeat = buildBeat({
+      kind: "option", sc: sc, optionLabel: label, result: result, title: title, reply: outText,
+      notes: notes, next: offerPending ? null : target, offerPending: offerPending,
+      roll: res ? { res: res, adv: usedAdv } : null
+    });
+    if (offerPending) {
+      state.pendingOffer = { sceneId: sc.id, next: outcome.next || option.next || sceneFallbackNext || null, label: label };
+    }
+    if (res && res.crit) unlockAch("natural_twenty");
+    recordChoice(sc.id, "option", label, res ? (res.passed ? "PASS" : "FAIL") : "STORY", target, oi);
+    if (res) {
+      logPush(tag + " · " + option.label + ": " + (res.passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
+    } else {
+      logPush(tag + " · " + option.label + ": choice" + (notes.length ? " → " + notes.join(", ") : ""));
+    }
+    checkAchievements();
+    saveState(); render(); scrollTop();
   }
 
   function resolveImprov(mode) {
@@ -836,17 +1393,26 @@
     if (passed) notes = applyFx(imp.fx || {}, "improv");
     state.improvUsed[sc.id] = true;
     ui.improvPrompt = false;
+    var result = usedSurge ? "pass" : (res ? (passed ? "pass" : "fail") : "pass");
+    var title = usedSurge
+      ? "TABLE-TALK / IMPROV · SURGE SPENT (1 SURGE)"
+      : (res ? ((passed ? "IMPROV SUCCESS" : "IMPROV FAILED") + " · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")") : "TABLE-TALK / IMPROV · AUTO SUCCESS");
+    var reply = personalize(imp.desc || "") + (passed ? "" : " The improvisation doesn't land cleanly. The moment closes.");
+    state.pendingBeat = buildBeat({
+      kind: "improv", sc: sc,
+      optionLabel: usedSurge ? "Table-Talk / Improv (1 Surge spent)" : "Table-Talk / Improv",
+      result: result, title: title, reply: reply, notes: notes, next: null,
+      roll: res ? { res: res, adv: false } : null
+    });
+    if (passed) unlockAch("table_talk");
+    if (res && res.crit) unlockAch("natural_twenty");
+    recordChoice(sc.id, "improv", usedSurge ? "Table-Talk (1 Surge)" : "Table-Talk / Improv", passed ? "PASS" : "FAIL", null, -1);
     if (usedSurge) {
-      ui.banner = { title: "TABLE-TALK / IMPROV · SURGE SPENT", detail: imp.desc, fx: notes.join(" · "), fail: false };
       logPush((ref.chapter ? "Ch " + ref.chapter.num : "Prologue") + " · " + sc.label + " · Table-Talk (Surge): " + notes.join(", "));
     } else if (res) {
-      ui.banner = {
-        title: (passed ? "IMPROV SUCCESS" : "IMPROV FAILED") + " · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")",
-        detail: rollSentence(res, false) + (passed ? " " + imp.desc : " The improvisation doesn't land cleanly. The moment closes."),
-        fx: notes.join(" · "), fail: !passed, mixed: false
-      };
       logPush((ref.chapter ? "Ch " + ref.chapter.num : "Prologue") + " · " + sc.label + " · Table-Talk: " + (passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
     }
+    checkAchievements();
     saveState(); render();
   }
 
@@ -862,17 +1428,24 @@
       state.surges -= (outcome.surgeCost || 1);
     }
     var notes = applyFx(outcome.fx || {}, "offer");
-    ui.banner = {
-      title: kind === "save" ? ("SURGE SPENT · " + o.kind + " Counter-Offer Saved") : ("ROLL STANDS · " + o.kind + " Consequence"),
-      detail: outcome.text || "",
-      fx: notes.join(" · "),
-      fail: kind !== "save",
-      mixed: false
-    };
-    logPush((ref.chapter ? "Ch " + ref.chapter.num : "Prologue") + " · " + sc.label + " · " + o.kind + " Counter-Offer: " + (kind === "save" ? "Surge spent" : "roll stands") + (notes.length ? " → " + notes.join(", ") : ""));
     var next = po.next;
     state.pendingOffer = null;
-    navigateTo(next);
+    var isSave = kind === "save";
+    state.pendingBeat = buildBeat({
+      kind: "offer", sc: sc, optionLabel: o.kind + " Counter-Offer",
+      result: isSave ? "pass" : "fail",
+      title: isSave ? ("SURGE SPENT · " + o.kind + " Counter-Offer Saved") : ("ROLL STANDS · " + o.kind + " Consequence"),
+      reply: personalize(outcome.text || ""), notes: notes, next: next
+    });
+    if (isSave) {
+      unlockAch("counter_offer_saved");
+      recordChoice(sc.id, "offer", o.kind + " Counter-Offer · Saved (1 Surge)", "PASS", next, -1);
+    } else {
+      recordChoice(sc.id, "offer", o.kind + " Counter-Offer · Roll Stands", "FAIL", next, -1);
+    }
+    logPush((ref.chapter ? "Ch " + ref.chapter.num : "Prologue") + " · " + sc.label + " · " + o.kind + " Counter-Offer: " + (isSave ? "Surge spent" : "roll stands") + (notes.length ? " → " + notes.join(", ") : ""));
+    checkAchievements();
+    saveState(); render(); scrollTop();
   }
 
   function chooseEndgame(e) {
@@ -888,16 +1461,26 @@
     consumeNextMods(chosen.stat);
     ui.useSurge = false;
     state.ending = e.ending;
-    state.ledger = buildLedger(e, res);
-    ui.banner = {
-      title: e.ending + " · " + (res.passed ? "SUCCESS" : "COMPLICATION") + " · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")",
-      detail: rollSentence(res, usedAdv) + (res.crit ? " Critical Success!" : "") + (res.fumble ? " Critical Failure — Power Surge!" : "") + " The choice is made. The ledger records it.",
-      fx: "", fail: !res.passed, mixed: false
+    if (!state.flowchart) state.flowchart = { visited: {}, choices: [], endings: {} };
+    if (!state.flowchart.endings) state.flowchart.endings = {};
+    state.flowchart.endings[e.ending] = {
+      at: new Date().toISOString(), result: res.passed ? "clean" : "complication",
+      label: e.label || e.ending, letter: e.letter || ""
     };
+    var reply = personalize(e.desc || "") + (res.passed
+      ? " The choice is made. The ledger records it."
+      : " The roll leaves a complication, but the choice is made. The ledger records it.");
+    state.pendingBeat = buildBeat({
+      kind: "endgame", sc: sc, optionLabel: e.label, ending: e.ending,
+      result: res.passed ? "pass" : "fail",
+      title: e.ending + " · " + (res.passed ? "SUCCESS" : "COMPLICATION") + " · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")",
+      reply: reply, notes: [], next: "__ledger__", roll: { res: res, adv: usedAdv }
+    });
+    if (res.crit) unlockAch("natural_twenty");
+    recordChoice(sc.id, "endgame", e.ending, res.passed ? "PASS" : "FAIL", "__ledger__", (sc.endgames || []).indexOf(e));
     logPush("Ch 33 · Endgame chosen: " + e.label + " (" + (res.passed ? "clean" : "complication") + ")");
     state.pendingOffer = null;
-    state.sceneId = "ch33_s3";
-    state.entered["ch33_s3"] = true;
+    checkAchievements();
     saveState(); render(); scrollTop();
   }
 
@@ -1062,7 +1645,7 @@
       nameLine.appendChild(el("span", "stage-dir", "(" + b.dir + ")"));
     }
     box.appendChild(nameLine);
-    box.appendChild(el("div", "dialogue-text", b.text || ""));
+    box.appendChild(el("div", "dialogue-text", personalize(b.text || "")));
     row.appendChild(box);
     return row;
   }
@@ -1076,10 +1659,10 @@
       else if (b.when.anySecrets || b.when.secret) { cls += " audit"; chip = "TRUST AUDIT · SECRET KEPT"; }
       var wrap = el("div", cls);
       wrap.appendChild(el("span", "chip " + (b.when.origin ? "origin" : (b.when.anySecrets || b.when.secret ? "audit" : "")), chip));
-      wrap.appendChild(el("div", "cond-text", b.text || ""));
+      wrap.appendChild(el("div", "cond-text", personalize(b.text || "")));
       return wrap;
     }
-    return el("p", "narrative", b.text || "");
+    return el("p", "narrative", personalize(b.text || ""));
   }
 
   function flawPanel(sc) {
@@ -1204,7 +1787,9 @@
       btn.type = "button";
       var head = el("div", "improv-head");
       head.appendChild(el("span", "", "Table-Talk / Improv Slot · once per scene"));
-      head.appendChild(el("span", "dc-badge", "1 Surge or " + badge));
+      var impBadge = el("span", "dc-badge", "1 Surge or " + badge);
+      impBadge.setAttribute("title", "Table-Talk / Improv: spend 1 Heroic Surge for automatic success, or roll 1d20 + Stat vs DC (" + badge + "). Once per scene.");
+      head.appendChild(impBadge);
       btn.appendChild(head);
       btn.appendChild(el("div", "improv-desc", imp.desc || ""));
       btn.addEventListener("click", function () {
@@ -1250,6 +1835,18 @@
     wrap.appendChild(opts);
   }
 
+  function choiceLegend() {
+    var box = el("div", "choice-legend");
+    box.setAttribute("title", "Badge = Roll 1d20 + Stat vs DC. OR lanes show both options. Story picks skip the dice. Surge and Improv cost 1 Heroic Surge.");
+    box.appendChild(el("div", "legend-tag", "How to read the badges"));
+    box.appendChild(el("div", "legend-line", "Badge = Roll 1d20 + Stat vs DC. Meet or beat the DC to pass."));
+    box.appendChild(el("div", "legend-line", "OR lanes (Stat A · DC a OR Stat B · DC b) = either stat can win; the engine rolls the better lane."));
+    box.appendChild(el("div", "legend-line", "Story = no dice. Your pick applies its effects, then a reaction beat shows first."));
+    box.appendChild(el("div", "legend-line", "Needs Surge = your −1 Signature Flaw locks this check. Turn the pre-roll Surge toggle above ON (Cost: 1 Surge, rolls 2d20, keeps highest)."));
+    box.appendChild(el("div", "legend-line", "Table-Talk / Improv = once per scene. Spend 1 Surge for automatic success, or roll the badge check."));
+    return box;
+  }
+
   function renderChoices(sc, ref) {
     var choices = $("choices");
     choices.innerHTML = "";
@@ -1258,6 +1855,8 @@
     if (sc.choicePrompt) choices.appendChild(el("div", "choice-prompt", sc.choicePrompt));
 
     var scope = scopeOf(sc);
+    var hasOptions = !!((sc.options && sc.options.length) || (sc.endgames && sc.endgames.length));
+    if (hasOptions) choices.appendChild(choiceLegend());
 
     // Ch 33 Scene 2: three endgames
     if (sc.endgames && sc.endgames.length) {
@@ -1265,15 +1864,15 @@
         var cls = e.ending === "THE PARAGON" ? "paragon" : e.ending === "THE THREAT" ? "threat" : "wildcard";
         var card = el("div", "endgame-card " + cls);
         card.appendChild(el("div", "eg-name", e.label));
-        if (e.requirement) card.appendChild(el("div", "eg-req", "Requirement: " + e.requirement));
-        card.appendChild(el("div", "eg-action", e.desc || ""));
+        if (e.requirement) card.appendChild(el("div", "eg-req", "Requirement: " + personalize(e.requirement)));
+        card.appendChild(el("div", "eg-action", personalize(e.desc || "")));
         var badge = checkBadge(e, scope, true);
         var btn = el("button", "choice-btn");
         btn.type = "button";
         var head = el("div", "choice-head");
         var cl = el("span", "cl", "Choose " + e.ending);
         head.appendChild(cl);
-        head.insertAdjacentHTML("beforeend", badge.html);
+        head.appendChild(badgeNode(badge));
         btn.appendChild(head);
         btn.appendChild(el("div", "choice-desc", "This records the final Campaign Ledger. The roll decides whether the landing is clean."));
         btn.addEventListener("click", function () { chooseEndgame(e); });
@@ -1290,15 +1889,23 @@
         btn.type = "button";
         if (locked) btn.disabled = true;
         var head = el("div", "choice-head");
-        head.appendChild(el("span", "cl", o.label));
+        head.appendChild(el("span", "cl", optionLabelFor(o)));
         var badge = checkBadge(o, scope, true);
-        head.insertAdjacentHTML("beforeend", locked ? '<span class="dc-badge locked">Needs Surge</span>' : badge.html);
-        btn.appendChild(head);
-        if (o.desc) {
-          var quote = /^["']/.test(o.desc.trim());
-          btn.appendChild(el("div", "choice-desc" + (quote ? " quote" : ""), o.desc));
+        var lockTip = "Locked by your −1 Signature Flaw: this check needs a Heroic Surge in this scene. Turn the pre-roll Surge toggle ON (costs 1 Surge) to attempt it.";
+        if (locked) {
+          var lockBadge = el("span", "dc-badge locked", "Needs Surge");
+          lockBadge.setAttribute("title", lockTip);
+          head.appendChild(lockBadge);
+        } else {
+          head.appendChild(badgeNode(badge));
         }
-        if (locked) btn.appendChild(el("div", "choice-lock", "Signature Flaw: this " + (statLabelFor((normalizeCheck(o.check) || []).map(function (x) { return x.stat; })) || "check") + " action needs a Heroic Surge in this scene. Toggle Surge ON to attempt it."));
+        btn.appendChild(head);
+        var dtext = optionDescFor(o, sc);
+        if (dtext) {
+          var quote = /^["']/.test(dtext.trim());
+          btn.appendChild(el("div", "choice-desc" + (quote ? " quote" : ""), dtext));
+        }
+        if (locked) btn.appendChild(el("div", "choice-lock", "Signature Flaw: this " + (statLabelFor((normalizeCheck(o.check) || []).map(function (x) { return x.stat; })) || "check") + " action needs a Heroic Surge in this scene. Turn the pre-roll Surge toggle ON (costs 1 Surge, rolls 2d20) to attempt it."));
         if (!locked) btn.addEventListener("click", function () { chooseOption(o); });
         choices.appendChild(btn);
       });
@@ -1398,10 +2005,12 @@
     // Ledger
     if (isLedger) body.appendChild(ledgerBlock());
 
-    // Offer / Improv / Surge / Choices
+    // Offer / Improv / Surge / Beat / Choices
     var offerWrap = $("offerWrap");
     offerWrap.innerHTML = "";
-    var pendingOfferActive = !!(state.pendingOffer && sc.counterOffer);
+    var beatActive = !!(state.pendingBeat && state.pendingBeat.sceneId === sc.id && !isLedger);
+    if (state.pendingBeat && !beatActive) state.pendingBeat = null;
+    var pendingOfferActive = !beatActive && !!(state.pendingOffer && sc.counterOffer);
     if (pendingOfferActive) {
       offerWrap.style.display = "block";
       offerWrap.appendChild(offerPanel(sc));
@@ -1410,14 +2019,15 @@
     }
 
     var hasCheck = (sc.options || []).some(function (o) { return !!o.check; }) || (sc.endgames || []).some(function (e) { return !!e.check; });
-    var showControls = !ringPending && !pendingOfferActive && !isLedger;
+    var showControls = !ringPending && !pendingOfferActive && !beatActive && !isLedger;
     var surgeBar = $("surgeBar");
     if (showControls && hasCheck) {
       surgeBar.style.display = "flex";
-      $("btnSurge").textContent = ui.useSurge ? "ON (−1 Surge)" : "OFF";
+      $("btnSurge").textContent = ui.useSurge ? "ON — next roll costs 1 Surge" : "OFF — no Surge spent";
+      $("btnSurge").setAttribute("title", "Pre-roll modifier only. Arm this before you pick a check. When armed, your next d20 check rolls 2d20 and keeps the higher, and spends 1 Heroic Surge.");
       $("btnSurge").classList.toggle("on", !!ui.useSurge);
       $("btnSurge").disabled = state.surges < 1;
-      $("surgeText").innerHTML = "<strong>Heroic Surge:</strong> Roll with Advantage (2d20, keep highest) · " + state.surges + " left";
+      $("surgeText").innerHTML = "<strong>Pre-Roll Modifier · Heroic Surge: Roll with Advantage</strong> (2d20, keep highest) · Cost: 1 Surge · You have " + state.surges + "/" + state.maxSurges + " Surges" + (ui.useSurge ? " · <b>ARMED</b> for your next check" : " · OFF");
     } else {
       surgeBar.style.display = "none";
       if (!showControls) ui.useSurge = false;
@@ -1425,14 +2035,228 @@
 
     if (showControls) renderImprov(sc, scope); else { $("improvWrap").innerHTML = ""; $("improvWrap").style.display = "none"; }
     if (showControls) renderChoices(sc, ref); else $("choices").innerHTML = "";
+    renderBeat(beatActive);
 
     renderSheet();
+  }
+
+  // -----------------------------------------------------------------------------------
+  // Achievements tab + Story Flowchart tab (Sheet modal)
+  // -----------------------------------------------------------------------------------
+  function renderAchievements(root) {
+    var unlocked = Object.keys(state.achievements || {}).length;
+    var head = el("div", "ach-head");
+    head.appendChild(el("div", "ach-count", unlocked + " / " + ACHIEVEMENTS.length + " Unlocked"));
+    var bar = el("div", "ach-bar");
+    var fill = el("div", "ach-fill");
+    fill.style.width = Math.round((unlocked / ACHIEVEMENTS.length) * 100) + "%";
+    bar.appendChild(fill);
+    head.appendChild(bar);
+    head.appendChild(el("div", "hint", "Unlocked achievements and Story Flowchart history are kept in a separate Trophy Log, so Reset keeps your trophies. Clear browser data to wipe them."));
+    root.appendChild(head);
+    ["Story", "Branches", "Endings", "Feats"].forEach(function (grp) {
+      var list = ACHIEVEMENTS.filter(function (a) { return a.group === grp; });
+      if (!list.length) return;
+      var got = list.filter(function (a) { return !!state.achievements[a.id]; }).length;
+      root.appendChild(el("div", "sheet-label", grp + " — " + got + " / " + list.length));
+      var wrap = el("div", "ach-list");
+      list.forEach(function (a) {
+        var on = !!state.achievements[a.id];
+        var item = el("div", "ach-item" + (on ? " unlocked" : " locked"));
+        item.setAttribute("data-ach", a.id);
+        var top = el("div", "ach-top");
+        top.appendChild(el("span", "ach-name", a.name));
+        top.appendChild(el("span", "ach-state", on ? "UNLOCKED" : "LOCKED"));
+        item.appendChild(top);
+        item.appendChild(el("div", "ach-desc", a.desc));
+        if (on) item.appendChild(el("div", "ach-when", "Unlocked " + String(state.achievements[a.id]).slice(0, 10)));
+        wrap.appendChild(item);
+      });
+      root.appendChild(wrap);
+    });
+  }
+
+  function flowVisited(id) {
+    return !!(state.flowchart && ((state.flowchart.visited && state.flowchart.visited[id]) || state.entered[id]));
+  }
+  function sceneOrderKey(id) {
+    var m = /_s(\d+[ab]?)$/.exec(id);
+    if (!m) return 9;
+    var n = parseInt(m[1], 10);
+    var suffix = m[1].replace(/^\d+/, "");
+    return n + (suffix === "a" ? 0.1 : suffix === "b" ? 0.2 : 0.3);
+  }
+  function shortSceneTitle(t) {
+    return String(t || "").replace(/\s*\(Unlocked on .*?\)\s*$/i, "").replace(/\s*\(Unlocked on .*$/i, "");
+  }
+  function flowTargetLabel(next) {
+    if (!next) return "";
+    if (next === "__next__") return "Next chapter";
+    if (next === "__ledger__") return "Final Ledger";
+    var r = getRef(next);
+    if (r && r.scene) return (r.scene.label || "Scene") + (r.scene.title ? " · " + shortSceneTitle(r.scene.title) : "");
+    return String(next);
+  }
+
+  function flowChapterSection(title, items, chapterReached, openDefault) {
+    var visitedN = items.filter(function (x) { return flowVisited(x.scene.id); }).length;
+    var det = document.createElement("details");
+    det.className = "fc-chapter" + (chapterReached ? " reached" : " locked");
+    if (openDefault) det.open = true;
+    var sum = document.createElement("summary");
+    sum.className = "fc-summary";
+    sum.appendChild(el("span", "fc-ch-title", title));
+    sum.appendChild(el("span", "fc-ch-meta", visitedN + "/" + items.length + " reached"));
+    det.appendChild(sum);
+    items.forEach(function (it) { det.appendChild(flowSceneNode(it.scene, chapterReached)); });
+    return det;
+  }
+
+  function flowSceneNode(sc, chapterReached) {
+    var visited = flowVisited(sc.id);
+    var recs = ((state.flowchart && state.flowchart.choices) || []).filter(function (r) { return r.sceneId === sc.id; });
+    var branch = /_s3a$/.test(sc.id) ? "3A" : /_s3b$/.test(sc.id) ? "3B" : "";
+    var node = el("div", "fc-node" + (visited ? " visited" : " locked") + (branch ? " branch" : ""));
+    node.setAttribute("data-scene", sc.id);
+    node.setAttribute("data-visited", visited ? "true" : "false");
+    var top = el("div", "fc-node-top");
+    top.appendChild(el("span", "fc-label", sc.label || "Scene"));
+    if (branch) top.appendChild(el("span", "fc-tag branch", branch + " BRANCH"));
+    if (sc.ring) top.appendChild(el("span", "fc-tag ring", "RING LOCK"));
+    if (sc.counterOffer) top.appendChild(el("span", "fc-tag offer" + (recs.some(function (r) { return r.kind === "offer"; }) ? " on" : ""), "COUNTER-OFFER · " + sc.counterOffer.kind));
+    if (sc.endgames && sc.endgames.length) top.appendChild(el("span", "fc-tag branch", "ENDGAME"));
+    top.appendChild(el("span", "fc-state", visited ? "REACHED" : "LOCKED"));
+    node.appendChild(top);
+
+    var showTitle = visited || chapterReached || sc.id === "ch33_s3";
+    var titleText = showTitle && sc.title ? shortSceneTitle(sc.title) : "Undiscovered";
+    if (sc.id === "ch33_s3") titleText = showTitle ? "Final Ledger" : "Undiscovered";
+    node.appendChild(el("div", "fc-title", titleText));
+
+    if (!visited) {
+      var note = branch ? "Alternate branch — not taken this run."
+        : (sc.id === "ch33_s3" ? "Locked until an endgame is chosen."
+          : (chapterReached ? "Not reached on this path." : "Undiscovered — reach this chapter to reveal it."));
+      node.appendChild(el("div", "fc-locked-note", note));
+    }
+
+    // Taken choices (full color) and untaken alternates (dimmed) for reached chapters
+    if (visited || chapterReached) {
+      var wrap = el("div", "fc-choices");
+      (sc.options || []).forEach(function (o, oi) {
+        var rec = null;
+        recs.forEach(function (r) { if (r.kind === "option" && r.oi === oi) rec = r; });
+        var row = el("div", "fc-choice " + (rec ? "taken" + (rec.result === "FAIL" ? " fail" : "") : " alt"));
+        row.appendChild(el("span", "fc-choice-label", (rec ? "✓ " : "○ ") + optionLabelFor(o)));
+        if (rec) {
+          row.appendChild(el("span", "fc-res " + (rec.result === "FAIL" ? "fail" : rec.result === "MIXED" ? "mixed" : "pass"), rec.result));
+          if (rec.next) row.appendChild(el("span", "fc-next", "→ " + flowTargetLabel(rec.next)));
+        } else {
+          row.appendChild(el("span", "fc-alt-tag", visited ? "Alternate pick" : "Undiscovered"));
+        }
+        wrap.appendChild(row);
+      });
+      recs.forEach(function (r) {
+        if (r.kind === "option") return;
+        var row = el("div", "fc-choice taken" + (r.result === "FAIL" ? " fail" : ""));
+        row.appendChild(el("span", "fc-choice-label", "✓ " + r.label));
+        row.appendChild(el("span", "fc-res " + (r.result === "FAIL" ? "fail" : "pass"), r.result));
+        if (r.next) row.appendChild(el("span", "fc-next", "→ " + flowTargetLabel(r.next)));
+        wrap.appendChild(row);
+      });
+      if (sc.counterOffer && !recs.some(function (r) { return r.kind === "offer"; })) {
+        var cor = el("div", "fc-choice alt");
+        cor.appendChild(el("span", "fc-choice-label", "○ " + sc.counterOffer.kind + " Counter-Offer (not triggered)"));
+        cor.appendChild(el("span", "fc-alt-tag", "Branch"));
+        wrap.appendChild(cor);
+      }
+      if (sc.autoNext) {
+        var auto = el("div", "fc-choice auto");
+        auto.appendChild(el("span", "fc-choice-label", "→ Auto-continues to " + flowTargetLabel(sc.autoNext)));
+        wrap.appendChild(auto);
+      }
+      if (wrap.children.length) node.appendChild(wrap);
+    }
+
+    // Endings: unlocked endings in color, locked endings dimmed with no spoiler text
+    if (sc.endgames && sc.endgames.length) {
+      var ew = el("div", "fc-endings");
+      var ends = (state.flowchart && state.flowchart.endings) || {};
+      sc.endgames.forEach(function (e) {
+        var info = ends[e.ending];
+        var on = !!info;
+        var en = el("div", "fc-ending " + (on ? "unlocked" : "locked"));
+        var et = el("div", "fc-ending-top");
+        et.appendChild(el("span", "fc-ending-label", "Ending " + (e.letter || "") + " · " + (on ? e.ending : "Undiscovered ending")));
+        et.appendChild(el("span", "fc-state", on ? "UNLOCKED" : "LOCKED"));
+        en.appendChild(et);
+        if (on) {
+          en.appendChild(el("div", "fc-ending-desc", personalize(e.desc || "")));
+          en.appendChild(el("div", "fc-ending-note", (info.result === "clean" ? "Clean landing · endgame roll passed" : "Complication · endgame roll failed") + (e.requirement ? " · " + personalize(e.requirement) : "") + (info.at ? " · " + String(info.at).slice(0, 10) : "")));
+        } else {
+          en.appendChild(el("div", "fc-ending-desc", "Locked. Reach Chapter 33 and pick this endgame path to reveal its title and epilogue."));
+        }
+        ew.appendChild(en);
+      });
+      node.appendChild(ew);
+    }
+    return node;
+  }
+
+  function renderFlowchart(root) {
+    var total = 0, seen = 0;
+    var choiceCount = ((state.flowchart && state.flowchart.choices) || []).length;
+    var head = el("div", "fc-head");
+    var pr = PROLOGUE_BY_ORIGIN[state.profile.origin];
+    var prItems = [];
+    if (pr) {
+      prItems = Object.keys(pr.scenes).sort(function (a, b) { return sceneOrderKey(a) - sceneOrderKey(b); }).map(function (id) { return { id: id, scene: pr.scenes[id] }; });
+      prItems.forEach(function (x) { total++; if (flowVisited(x.id)) seen++; });
+    }
+    var rows = [];
+    DATA.chapters.forEach(function (ch) {
+      var items = Object.keys(ch.scenes).sort(function (a, b) { return sceneOrderKey(a) - sceneOrderKey(b); }).map(function (id) { return { id: id, scene: ch.scenes[id] }; });
+      items.forEach(function (x) { total++; if (flowVisited(x.id)) seen++; });
+      rows.push({ ch: ch, items: items, reached: items.some(function (x) { return flowVisited(x.id); }) });
+    });
+    head.appendChild(el("div", "ach-count", "Story Flowchart · " + seen + " / " + total + " scenes reached"));
+    head.appendChild(el("div", "fc-head-line", choiceCount + " choices recorded · Full color = reached node or taken choice · Dimmed = locked scene, unseen branch, or alternate pick. Undiscovered endings stay hidden until you unlock them."));
+    root.appendChild(head);
+    if (pr) root.appendChild(flowChapterSection("Origin Prologue · " + pr.origin + " — " + pr.title, prItems, prItems.some(function (x) { return flowVisited(x.id); }), state.chapterNum === 0));
+    rows.forEach(function (r) {
+      var title = "Chapter " + r.ch.num + " · " + (r.reached ? r.ch.title : "Undiscovered");
+      root.appendChild(flowChapterSection(title, r.items, r.reached, state.chapterNum === r.ch.num));
+    });
   }
 
   // -----------------------------------------------------------------------------------
   // Character sheet drawer
   // -----------------------------------------------------------------------------------
   function renderSheet() {
+    var tab = ui.sheetTab || "hero";
+    var achCount = Object.keys(state.achievements || {}).length;
+    var tabHero = $("tabHero"), tabAch = $("tabAch"), tabFlow = $("tabFlow");
+    if (tabHero) tabHero.classList.toggle("sel", tab === "hero");
+    if (tabAch) {
+      tabAch.textContent = "Achievements (" + achCount + "/" + ACHIEVEMENTS.length + ")";
+      tabAch.classList.toggle("sel", tab === "achievements");
+    }
+    if (tabFlow) tabFlow.classList.toggle("sel", tab === "flowchart");
+    var root = $("sheetBody");
+    root.innerHTML = "";
+    if (tab === "achievements") {
+      $("sheetTitle").textContent = "Achievements";
+      $("sheetSub").textContent = achCount + " of " + ACHIEVEMENTS.length + " unlocked · Reset keeps these trophies.";
+      renderAchievements(root);
+      return;
+    }
+    if (tab === "flowchart") {
+      $("sheetTitle").textContent = "Story Flowchart";
+      $("sheetSub").textContent = "Chapter → Scene → Branch · Reached nodes are in color, unseen branches are dimmed.";
+      if (!state.created) { root.appendChild(el("div", "hint", "Create a hero to start the Story Flowchart.")); return; }
+      renderFlowchart(root);
+      return;
+    }
     var hero = state.profile.heroName || "Unnamed Hero";
     var civ = state.profile.civilianName || "Unnamed Civilian";
     $("sheetTitle").textContent = state.created ? (civ + ' — "' + hero + '"') : "No hero yet";
@@ -1440,8 +2264,6 @@
       ? (state.profile.origin + " · " + state.profile.archetype + " · Tier " + state.powerTier + " Power Control" + (state.lockedRing ? (" · " + state.lockedRing + " Ring") : ""))
       : "Create a hero to begin.";
     $("sheetSub").textContent = sub;
-    var root = $("sheetBody");
-    root.innerHTML = "";
     if (!state.created) return;
 
     var fs = flawStat();
@@ -1618,6 +2440,9 @@
     var st = draftStats();
     var old = freshState();
     old.created = true;
+    // Carried trophies: keep achievements + flowchart history from the Trophy Log / reset state.
+    old.achievements = state.achievements || {};
+    old.flowchart = state.flowchart || { visited: {}, choices: [], endings: {} };
     old.profile = { heroName: draft.heroName.trim(), civilianName: draft.civilianName.trim(), origin: draft.origin, archetype: draft.archetype, originFlag: (ORIGINS.filter(function (o) { return o.name === draft.origin; })[0] || {}).flag || "" };
     old.stats = st;
     old.maxHp = 12 + st.Resilience * 2;
@@ -1653,12 +2478,17 @@
   });
   $("btnCloseSheet").addEventListener("click", function () { $("sheetDrawer").classList.remove("open"); });
   $("sheetDrawer").addEventListener("click", function (e) { if (e.target === $("sheetDrawer")) $("sheetDrawer").classList.remove("open"); });
+  $("tabHero").addEventListener("click", function () { ui.sheetTab = "hero"; renderSheet(); });
+  $("tabAch").addEventListener("click", function () { ui.sheetTab = "achievements"; renderSheet(); });
+  $("tabFlow").addEventListener("click", function () { ui.sheetTab = "flowchart"; renderSheet(); });
   $("btnReset").addEventListener("click", function () {
     var ok = true;
-    try { ok = window.confirm("Reset the campaign and return to character creation?"); } catch (e) { ok = true; }
+    try { ok = window.confirm("Reset the campaign and return to character creation? Your unlocked Achievements and Story Flowchart stay saved in the Trophy Log."); } catch (e) { ok = true; }
     if (!ok) return;
+    writeTrophyLog();
     try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
     state = freshState();
+    mergeTrophyLog(state); // keep unlocked achievements + flowchart history across Reset
     ui = uiState();
     draft = freshDraft();
     $("sheetDrawer").classList.remove("open");

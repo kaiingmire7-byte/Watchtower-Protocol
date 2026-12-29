@@ -925,6 +925,214 @@
     .log-list { margin-top: 6px; font-family: var(--comic); font-size: 0.78rem; color: #333; display: flex; flex-direction: column; gap: 4px; line-height: 1.4; }
     .log-list div:first-child { color: var(--ink); font-weight: 800; }
 
+    /* ============================================================
+       BEATS, ACHIEVEMENTS, TROPHY TOAST, STORY FLOWCHART
+       ============================================================ */
+    .dialogue-row.hero { --who: #b31414; }
+    .dc-badge { max-width: 62%; white-space: normal; text-align: right; line-height: 1.2; }
+    .surge-text { flex: 1; }
+
+    /* CHOICE LEGEND — plain-English badge guide */
+    .choice-legend {
+      background: #fff7e0;
+      border: 2px dashed var(--ink);
+      border-radius: 2px;
+      padding: 6px 8px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .legend-tag {
+      font-family: var(--display);
+      font-size: 0.66rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #b31414;
+    }
+    .legend-line {
+      font-family: var(--comic);
+      font-size: 0.72rem;
+      line-height: 1.32;
+      color: #2b2b2b;
+      font-weight: 600;
+    }
+
+    /* BEAT / RESPONSE CARD */
+    .beat-wrap { display: flex; flex-direction: column; gap: 9px; }
+    .beat-card {
+      background: var(--paper-2);
+      border: 4px solid var(--ink);
+      border-radius: 3px;
+      padding: 10px 11px 12px;
+      box-shadow: 6px 6px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .beat-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      border-bottom: 3px solid var(--ink); padding-bottom: 6px;
+    }
+    .beat-kicker {
+      font-family: var(--display); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase;
+      color: var(--ink); background: var(--yellow); border: 2px solid var(--ink); padding: 2px 6px 1px;
+    }
+    .beat-result {
+      font-family: var(--display); font-size: 0.96rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase;
+      color: #fff; background: var(--green); border: 2px solid var(--ink); padding: 2px 8px 1px;
+      box-shadow: 2px 2px 0 var(--ink); transform: rotate(-1deg);
+    }
+    .beat-card.fail { background: #ffe9e9; }
+    .beat-card.fail .beat-result { background: var(--red); }
+    .beat-card.mixed { background: #e6efff; }
+    .beat-card.mixed .beat-result { background: #1d5fd6; }
+    .beat-card.story .beat-result { background: var(--ink); color: var(--yellow); }
+    .beat-title { font-family: var(--display); font-size: 0.9rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.2; color: var(--ink); }
+    .beat-reply .dialogue-row { margin-bottom: 4px; }
+    .beat-label {
+      display: inline-block; font-family: var(--display); font-size: 0.62rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--yellow); background: var(--ink); padding: 2px 6px 1px; width: fit-content;
+    }
+    .beat-roll-line { font-family: var(--comic); font-size: 0.82rem; font-weight: 800; color: #1b1b1b; line-height: 1.4; margin-top: 4px; }
+    .beat-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .beat-chip {
+      font-family: var(--comic); font-size: 0.76rem; font-weight: 800; border: 2px solid var(--ink); border-radius: 2px;
+      padding: 2px 7px; background: #fff; color: var(--ink); box-shadow: 2px 2px 0 var(--ink);
+    }
+    .beat-chip.good { background: #d9f7d9; }
+    .beat-chip.bad { background: #ffd4d4; color: #8a1010; }
+    .beat-chip.info { background: #fff3bf; }
+    .beat-consequence {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; margin-top: 4px;
+      border: 2px solid var(--ink); padding: 4px 6px; background: #fff;
+    }
+    .beat-consequence.bad { background: #ffe0e0; }
+    .beat-consequence.flaw { background: #fff3bf; }
+    .beat-con-tag {
+      font-family: var(--display); font-size: 0.64rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase;
+      color: #fff; background: var(--red); padding: 1px 5px 0; border: 1px solid var(--ink);
+    }
+    .beat-consequence.flaw .beat-con-tag { background: var(--ink); color: var(--yellow); }
+    .beat-con-text { font-family: var(--comic); font-size: 0.76rem; font-weight: 700; color: #1b1b1b; line-height: 1.32; }
+    .beat-card .continue-btn { margin-top: 2px; }
+
+    /* ACHIEVEMENT TOAST */
+    .ach-toast {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translate(-50%, 140%);
+      z-index: 60;
+      width: min(92vw, 460px);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      background: var(--yellow);
+      border: 4px solid var(--ink);
+      box-shadow: 5px 5px 0 var(--ink);
+      padding: 7px 11px 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .ach-toast.show { transform: translate(-50%, 0); opacity: 1; }
+    .toast-tag { font-family: var(--display); font-size: 0.64rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #b31414; }
+    .toast-name { font-family: var(--display); font-size: 1.05rem; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink); line-height: 1.1; }
+
+    /* SHEET TABS */
+    .sheet-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .sheet-tab {
+      font-family: var(--display); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase;
+      background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 3px;
+      padding: 5px 8px 4px; cursor: pointer; box-shadow: 2px 2px 0 var(--ink);
+    }
+    .sheet-tab.sel { background: var(--yellow); }
+    .sheet-tab:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+
+    /* ACHIEVEMENTS TAB */
+    .ach-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
+    .ach-count { font-family: var(--display); font-size: 1rem; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink); }
+    .ach-bar { height: 12px; background: #fff; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+    .ach-fill { height: 100%; background: var(--yellow); background-image: radial-gradient(rgba(20, 20, 20, 0.25) 1px, transparent 1.3px); background-size: 5px 5px; }
+    .ach-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .ach-item { border: 2px solid var(--ink); border-radius: 2px; padding: 6px 8px; background: #e9e3d3; color: #6b6557; opacity: 0.82; }
+    .ach-item.unlocked { background: #fff; color: var(--ink); opacity: 1; box-shadow: 3px 3px 0 var(--ink); border-width: 3px; }
+    .ach-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .ach-name { font-family: var(--display); font-size: 0.86rem; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; }
+    .ach-item.unlocked .ach-name { color: #b31414; }
+    .ach-state {
+      font-family: var(--display); font-size: 0.6rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase;
+      border: 1px solid var(--ink); padding: 1px 5px 0; background: #d6cfbc; color: #4b4638; white-space: nowrap;
+    }
+    .ach-item.unlocked .ach-state { background: var(--yellow); color: var(--ink); }
+    .ach-desc { font-family: var(--comic); font-size: 0.76rem; line-height: 1.35; font-weight: 600; margin-top: 2px; }
+    .ach-when { font-family: var(--display); font-size: 0.58rem; letter-spacing: 0.05em; text-transform: uppercase; color: #4b4638; margin-top: 2px; }
+
+    /* STORY FLOWCHART */
+    .fc-head { background: #fff3bf; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 6px 8px; margin-bottom: 8px; }
+    .fc-head-line { font-family: var(--comic); font-size: 0.76rem; font-weight: 700; line-height: 1.35; color: #1b1b1b; margin-top: 3px; }
+    .fc-chapter { border: 2px solid var(--ink); background: #fffdf5; margin-bottom: 7px; box-shadow: 3px 3px 0 var(--ink); }
+    .fc-chapter > summary {
+      cursor: pointer; padding: 6px 8px; display: flex; justify-content: space-between; gap: 6px; align-items: center;
+      list-style: none; background: var(--yellow); border-bottom: 2px solid var(--ink);
+    }
+    .fc-chapter.locked > summary { background: #e2dccb; color: #5a5546; border-bottom-style: dashed; }
+    .fc-chapter > summary::-webkit-details-marker { display: none; }
+    .fc-ch-title { font-family: var(--display); font-size: 0.8rem; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; }
+    .fc-ch-meta {
+      font-family: var(--display); font-size: 0.6rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase;
+      background: var(--ink); color: var(--yellow); padding: 1px 5px 0; white-space: nowrap;
+    }
+    .fc-chapter.locked .fc-ch-meta { background: #7a7464; color: #f1ecdf; }
+    .fc-chapter > *:not(summary) { margin: 6px 8px; }
+    .fc-chapter > summary + * { margin-top: 7px; }
+    .fc-chapter > *:last-child { margin-bottom: 8px; }
+    .fc-node { border: 2px solid var(--ink); padding: 5px 7px 6px; background: #fff; box-shadow: 2px 2px 0 var(--ink); margin-bottom: 7px; }
+    .fc-node.locked { background: #ece6d7; border-style: dashed; border-color: #8f8878; color: #6b6557; box-shadow: none; opacity: 0.86; }
+    .fc-node.branch.visited { border-left: 8px solid var(--blue); }
+    .fc-node-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .fc-label { font-family: var(--display); font-size: 0.68rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; background: var(--ink); color: var(--yellow); padding: 1px 5px 0; }
+    .fc-node.locked .fc-label { background: #7a7464; color: #f1ecdf; }
+    .fc-state { font-family: var(--display); font-size: 0.56rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; border: 1px solid currentColor; padding: 0 4px; margin-left: auto; }
+    .fc-node.visited .fc-state { color: #146c2e; background: #d9f7d9; border-color: var(--ink); }
+    .fc-tag { font-family: var(--display); font-size: 0.54rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid var(--ink); padding: 0 4px; background: #fff; color: var(--ink); }
+    .fc-tag.offer { background: #ffe0e0; }
+    .fc-tag.offer.on { background: var(--red); color: #fff; }
+    .fc-tag.ring { background: #f3e8ff; color: #4c1d95; }
+    .fc-tag.branch { background: #e6efff; color: #0b3fa8; }
+    .fc-title { font-family: var(--comic); font-size: 0.78rem; font-weight: 800; line-height: 1.3; margin-top: 3px; color: var(--ink); }
+    .fc-node.locked .fc-title { color: #6b6557; font-style: italic; font-weight: 600; }
+    .fc-locked-note { font-family: var(--comic); font-size: 0.68rem; font-weight: 700; color: #6b6557; line-height: 1.3; margin-top: 2px; }
+    .fc-choices { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+    .fc-choice {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-family: var(--comic); font-size: 0.72rem; line-height: 1.3;
+      padding: 2px 5px; border: 1px solid var(--ink); border-radius: 2px;
+    }
+    .fc-choice.taken { background: var(--yellow); color: var(--ink); font-weight: 800; box-shadow: 1px 1px 0 var(--ink); }
+    .fc-choice.taken.fail { background: #ffd0d0; }
+    .fc-choice.alt { background: #efe9da; color: #7a7464; border-style: dashed; border-color: #a8a293; font-weight: 600; }
+    .fc-choice.auto { background: #e6efff; color: #14346b; font-weight: 700; border-color: var(--ink); }
+    .fc-choice-label { flex: 1; min-width: 120px; }
+    .fc-res { font-family: var(--display); font-size: 0.56rem; font-weight: 900; letter-spacing: 0.04em; padding: 0 4px; border: 1px solid var(--ink); background: #d9f7d9; color: #146c2e; }
+    .fc-res.fail { background: var(--red); color: #fff; }
+    .fc-res.mixed { background: #1d5fd6; color: #fff; }
+    .fc-next { font-family: var(--display); font-size: 0.56rem; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: #14346b; }
+    .fc-alt-tag { font-family: var(--display); font-size: 0.54rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; color: #7a7464; }
+    .fc-endings { display: flex; flex-direction: column; gap: 4px; margin-top: 5px; }
+    .fc-ending { border: 2px solid var(--ink); padding: 4px 6px; background: #fff; box-shadow: 2px 2px 0 var(--ink); }
+    .fc-ending.locked { background: #ece6d7; border-style: dashed; border-color: #8f8878; box-shadow: none; color: #6b6557; opacity: 0.86; }
+    .fc-node.locked .fc-locked-note { color: #6b6557; }
+    .fc-node.locked .fc-choice.auto { background: #e9e3d3; color: #6b6557; border-style: dashed; border-color: #a8a293; font-weight: 600; box-shadow: none; }
+    .fc-node.locked .fc-next { color: #6b6557; }
+    .fc-node.locked .fc-choice-label { font-weight: 600; }
+    .fc-ending-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .fc-ending-label { font-family: var(--display); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+    .fc-ending.unlocked .fc-ending-label { color: #b31414; }
+    .fc-ending-desc { font-family: var(--comic); font-size: 0.7rem; line-height: 1.3; font-weight: 600; margin-top: 2px; }
+    .fc-ending-note { font-family: var(--comic); font-size: 0.66rem; line-height: 1.3; font-weight: 700; color: #14346b; margin-top: 2px; }
+    .fc-ending.unlocked .fc-state { color: #146c2e; background: #d9f7d9; border-color: var(--ink); }
+
     @media (max-width: 360px) {
       .brand { font-size: 0.94rem; padding: 3px 6px 2px; }
       .vitals { grid-template-columns: repeat(5, 1fr); gap: 3px; }
@@ -942,8 +1150,8 @@
     <div class="hud-row">
       <div class="brand">Watchtower Protocol</div>
       <div class="hud-actions">
-        <button class="pill-btn" id="btnSheet" type="button">Sheet</button>
-        <button class="pill-btn" id="btnReset" type="button">Reset</button>
+        <button class="pill-btn" id="btnSheet" type="button" title="Open Hero, Achievements, and Story Flowchart">Sheet</button>
+        <button class="pill-btn" id="btnReset" type="button" title="Reset the run. Achievements and Story Flowchart go to the Trophy Log and stay saved.">Reset</button>
       </div>
     </div>
     <div class="vitals">
@@ -1055,15 +1263,18 @@
       </section>
 
       <div class="surge-bar" id="surgeBar" style="display:none;">
-        <span id="surgeText"><strong>Heroic Surge:</strong> Roll with Advantage (2d20, keep highest)</span>
-        <button class="surge-btn" id="btnSurge" type="button">OFF</button>
+        <span id="surgeText" class="surge-text"><strong>Pre-Roll Modifier · Heroic Surge: Roll with Advantage</strong> (2d20, keep highest) · Cost: 1 Surge</span>
+        <button class="surge-btn" id="btnSurge" type="button" title="Pre-roll modifier only. Arm this before you pick a check.">OFF</button>
       </div>
 
       <div class="improv-wrap" id="improvWrap" style="display:none;"></div>
       <div id="offerWrap" style="display:none;"></div>
+      <div class="beat-wrap" id="beatWrap" style="display:none;" aria-live="polite"></div>
       <div class="choices" id="choices"></div>
     </section>
   </main>
+
+  <div class="ach-toast" id="achToast" role="status" aria-live="polite"></div>
 
   <div class="drawer" id="sheetDrawer">
     <div class="drawer-sheet">
@@ -1073,6 +1284,11 @@
           <div class="sheet-sub" id="sheetSub">Origin · Archetype · Tier 1 Power Control</div>
         </div>
         <button class="pill-btn" id="btnCloseSheet" type="button">Close</button>
+      </div>
+      <div class="sheet-tabs" id="sheetTabs">
+        <button class="sheet-tab sel" id="tabHero" type="button">Hero</button>
+        <button class="sheet-tab" id="tabAch" type="button">Achievements</button>
+        <button class="sheet-tab" id="tabFlow" type="button">Story Flowchart</button>
       </div>
       <div id="sheetBody"></div>
     </div>
