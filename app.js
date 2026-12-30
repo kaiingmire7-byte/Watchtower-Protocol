@@ -1638,7 +1638,7 @@
   }
 
   // Character portraits: art/portraits/<name>_<mood>.jpg, else the initials badge.
-  var PORTRAIT_ART = { superman: "superman", nightwing: "nightwing", alfred: "alfred", lois: "lois", jimmy: "jimmy", batman: "batman", redhood: "redhood", flash: "flash", aquaman: "aquaman", wonder: "wonder", jonn: "jonn", lantern: "lantern", zatanna: "zatanna", swamp: "swamp", fate: "fate" };
+  var PORTRAIT_ART = { superman: "superman", nightwing: "nightwing", alfred: "alfred", lois: "lois", jimmy: "jimmy", batman: "batman", redhood: "redhood", flash: "flash", aquaman: "aquaman", wonder: "wonder", jonn: "jonn", lantern: "lantern", zatanna: "zatanna", swamp: "swamp", fate: "fate", lex: "lex", metallo: "metallo", brainiac: "brainiac", sinestro: "sinestro", darkseid: "darkseid" };
   var PORTRAIT_MOODS = { calm: true, intense: true, battleworn: true };
   function portraitNode(b) {
     var base = PORTRAIT_ART[b.who || ""];

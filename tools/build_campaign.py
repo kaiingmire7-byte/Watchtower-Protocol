@@ -635,6 +635,14 @@ PORTRAIT_MOODS = {
         "quiet, weary empathy": "battleworn",
         "calm, plain, zero drama": "intense",
     },
+    "lex": {
+        "": "calm",
+    },
+    "darkseid": {
+        "unhurried, absolute, zero wasted words—no shouting, no threats": "calm",
+        "unhurried, absolute, zero wasted words": "intense",
+        "calm, matter-of-fact": "calm",
+    },
 }
 
 
