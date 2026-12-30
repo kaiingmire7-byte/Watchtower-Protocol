@@ -81,6 +81,8 @@ SPEAKERS = [
     ("Zatanna", "zatanna", "ZZ"), ("Swamp Thing", "swamp", "ST"),
     ("Doctor Fate", "fate", "DF"), ("Darkseid", "darkseid", "DS"),
     ("Lex Luthor", "lex", "LLX"), ("Red Hood", "redhood", "RH"),
+    ("Metallo", "metallo", "MT"), ("Brainiac", "brainiac", "BR"),
+    ("Sinestro", "sinestro", "SN"),
     ("Orm", "orm", "OR"), ("Ares", "ares", "AR"),
     ("Black Manta", "manta", "BMN"), ("Captain Cold", "cold", "CC"),
     ("Gorilla Grodd", "grodd", "GG"), ("Reverse-Flash", "thawne", "RF"),
@@ -525,10 +527,12 @@ PORTRAIT_MOODS = {
         "stepping forward half a pace from the bridge hatch, easy warmth holding steady": "calm",
         "easy grin from the doorway": "calm",
         "catches your eye—quiet understanding": "calm",
-        "voice tight, heartbroken—one last beat before he steps into formation": "intense",
+        "voice tight, heartbroken—one last beat before he steps into formation": "battleworn",
     },
     "alfred": {
         "": "calm",
+        "quick and sharp, all courtesy set aside": "intense",
+        "tie askew, a smudge of dust on his cheek, voice dry": "battleworn",
     },
     "lois": {
         "doesn't slow down": "intense",
@@ -559,6 +563,7 @@ PORTRAIT_MOODS = {
     "redhood": {
         "": "intense",
         "tapping the wet parapet with a gloved knuckle": "calm",
+        "helmet cracked, lens sparking, voice raw, from the smoke": "battleworn",
     },
     "flash": {
         "": "calm",
@@ -637,11 +642,28 @@ PORTRAIT_MOODS = {
     },
     "lex": {
         "": "calm",
+        "snarl flashing under the smile, voice hard": "intense",
+        "on a cracked plaza monitor, tie loose, jaw tight": "battleworn",
     },
     "darkseid": {
         "unhurried, absolute, zero wasted words—no shouting, no threats": "calm",
         "unhurried, absolute, zero wasted words": "intense",
-        "calm, matter-of-fact": "calm",
+        "armor scored, Omega light flaring wild, matter-of-fact": "battleworn",
+    },
+    "metallo": {
+        "flat, mechanical, calm": "calm",
+        "targeting optics flaring, voice sharp": "intense",
+        "from the wrecked chassis, voice breaking into static": "battleworn",
+    },
+    "brainiac": {
+        "cold, synthesized, perfectly level": "calm",
+        "voice sharpening across the plaza speakers": "intense",
+        "signal breaking into static, voice distorted": "battleworn",
+    },
+    "sinestro": {
+        "cool, amused, voice carrying across the yellow channel": "calm",
+        "cold triumph, voice sharp across the pier": "intense",
+        "voice frayed, ring light sputtering over the comm": "battleworn",
     },
 }
 

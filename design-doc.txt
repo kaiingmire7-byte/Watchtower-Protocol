@@ -614,6 +614,7 @@ ________________
 
 Scene 4 — Page-Turn Hook (The Split)
 Rail Yard Perimeter, 1:08 AM. Rain slowing to mist. Jason drops a smoke canister and disappears between the boxcars seconds before Bruce glides down from the bridge trestle.
+* Red Hood: (helmet cracked, lens sparking, voice raw, from the smoke) "Still standing. Don't mistake that for winning."
 * Batman: (checks the zip-tied broker, checks Dick, then looks briefly at you without raising his voice) "Clean up the rail line. Dick—walk him back to the safe house."
 (A burner phone vibrates once inside the broker's soaked coat pocket. The screen glows blue in the dark: ONE ACTIVE PING — 120 MILES SOUTH / BLÜDHAVEN.)
 (Cut to: Blüdhaven's harbor skyline waking up in fog — Chapter 7: Blüdhaven Homecoming.)
@@ -761,6 +762,7 @@ Scene 1 — The Press Trap
 LexCorp Atrium, Metropolis, 11:10 AM. Polished white marble, glass elevators, humming camera rigs. A sleek daylight PR banner hangs behind the podium: METROPOLIS DEFENSE INITIATIVE. Lois Lane moves fast along the press rope with a folder tucked under her arm; Jimmy Olsen checks his lens from the side aisle. Across the room, Lex Luthor steps off the dais—no tension in his shoulders, just a smooth, practiced smile aimed straight at the nearest live mic.
 * Lex Luthor: "Always good to see the Daily Planet taking an interest in public safety, Ms. Lane. And you brought a guest. Unregistered, if the city registry is up to date." (He glances toward the nearest camera operator, inviting the lens straight onto you.)
 * Lois: (clipped, doesn't blink) "Funny—the shell-company filings on your sub-contracted facility didn't mention public safety. They mentioned an off-world power cell."
+* Lex Luthor: (snarl flashing under the smile, voice hard) "Careful, Ms. Lane. Accusations are expensive—and I sign the advertising checks for half this room."
 * Clark: (standing calmly beside you in his suit, voice low and steady) "Keep your eyes on the crowd, not the cameras. He wants you swinging first."
 * [If Origin = Alien Relic]: (Lex's eyes flick briefly to your chest.) "Interesting resonance on our atrium scanners. Almost like you walked off a harbor pier carrying something that doesn't belong to you."
 * [If Origin = Lab Accident]: "We've been auditing old S.T.A.R. Annex contracts this quarter. Strange how a night-shift incident turns up standing next to Superman."
@@ -784,9 +786,11 @@ ________________
 
 Scene 2 — Metallo Unleashed
 Downtown Plaza Outside LexCorp, 11:35 AM. Glass doors blow outward in a spray of white dust. A heavy steel silhouette punches straight up through the stone walkway—Metallo. His chest plate slides open to reveal a pulsing, jagged green Kryptonite heart tuned to flood the square. The second the light hits him, Clark drops hard to one knee against a planter box, gasping.
+* Metallo: (flat, mechanical, calm) "Kryptonian signature locked. Civilians: clear the plaza or be processed with him."
 * Superman: (voice strained, flat) "Get... the crowd back."
 * Jimmy: (low behind a concrete bollard, camera up and steady anyway) "Got the plaza feed rolling—clearing the west steps now!"
 * Lois: (already pulling a stunned security guard clear of the broken glass) "Don't stare at his chest—look at the battery harness on his spine!"
+* Metallo: (targeting optics flaring, voice sharp) "No interference. The Kryptonian comes with me."
 Choice — Respond to the breach:
 * 1. Draw Metallo Off Clark (Impact or Resilience DC 12) — Step straight into the green glare and pull the heavy hitter away from the planter.
    * Success: Metallo swings wide into a steel flagpole, buying Clark breathing room. (+2 Indigo, +1 Green → unlocks Scene 3A: Controlled Containment)
@@ -829,6 +833,8 @@ ________________
 
 Scene 4 — Page-Turn Hook (The Battery & The Answer)
 Downtown Plaza, 1:00 PM. Emergency lights reflecting off shattered glass. Paramedics moving cleanly around the fountain. Clark is back on his feet—still pale, dust across his cape—looking down at the cracked power cell Lois pried from Metallo's spine harness.
+* Metallo: (from the wrecked chassis, voice breaking into static) "Cell... offline. Systems... failing."
+* Lex Luthor: (on a cracked plaza monitor, tie loose, jaw tight) "This was an unprovoked attack on a LexCorp safety demonstration. No further questions."
 * Superman: (voice quiet, steady warmth) "You didn't blink when I went down. Most people freeze the first time they see me hit the concrete. Thank you."
 (Under the open sunlight, the shattered chest housing shows the exact same clean brass-and-ceramic mark from Warehouse 14 and Arkham—wired directly into a modified off-world battery.)
 (Then the sky above Metropolis goes dead silent. No wind. No jet hum. The orbital ping from Chapter 8 just got an answer—a sleek, dark shape dropping straight through the high clouds directly over the Daily Planet globe.)
@@ -836,6 +842,7 @@ Downtown Plaza, 1:00 PM. Emergency lights reflecting off shattered glass. Parame
 21. Playable Script: Chapter 10 — Bottled (Metropolis — Brainiac)
 Scene 1 — The Sky Goes Quiet
 Metropolis Skyline / Daily Planet Plaza, 2:15 PM. No wind, no jet hum, no traffic horns. A translucent emerald-and-obsidian containment dome slams straight down around twelve blocks of downtown Metropolis—slicing cleanly through cell towers and cutting communications dead. Overhead, hovering dead center inside the clouds, hangs a sleek, skeletal Brainiac collector probe.
+* Brainiac: (cold, synthesized, perfectly level) "Grid twelve. Population catalogued. Collection begins in four hundred seconds."
 * Superman: (already hovering ten feet off the plaza marble, cape flat in the dead air, eyes locked on the upper dome) "I'll draw the hull strikes off the buildings. Keep the ground moving toward the subway shelters."
 * Lois: (sprinting back out of the revolving doors with two portable analog radios) "Cell grid's dead, satellite's dead—these only reach four blocks. I'm taking the south stairwell."
 * Jimmy: (tugging a spare lens strap tight over his wrist) "Got the north plaza crowd on me. If you find the off-switch for that dome, maybe give us a two-second heads-up."
@@ -862,6 +869,7 @@ ________________
 Scene 2 — The Ground Team
 Daily Planet Intersection, 2:28 PM. Overhead, Superman slams into the probe's upper shield in a crack of thunder—drawing its primary lance away from the downtown spires. On the street, automated collector drones drop out of the dome rim, herding civilians toward a shimmering shrinking-grid boundary.
 * Batman (Static-Heavy Comm Patch): "Dome's drawing power from one central tether at ground zero. Break the sync before it compresses—Clark can't punch through from the outside."
+* Brainiac: (voice sharpening across the plaza speakers) "Compliance is not optional. The collection grid narrows."
 Choice — Clear the path to the tether hub:
 * 1. Prioritize the Evacuation Corridor (Composure or Blue lane, DC 12) — Hold the streetlamps and subway entrance clear while Lois and Jimmy finish the sweep.
    * Success: Zero panic; corridor clears cleanly. (+2 Blue, +5% League Trust → unlocks Scene 3A: Clean Breach)
@@ -900,7 +908,9 @@ ________________
 
 
 Scene 4 — Page-Turn Hook (The Invitation Up)
-Daily Planet Rooftop, 6:40 PM. The dome is gone. The collector probe retreats silently into deep space—no wreckage left behind, just a clean empty sky. Clark lands gently beside you and Bruce steps out of the shadows of the rooftop stairwell—tired, cowl down, holding a slim slate showing three overlapping frequency rings.
+Daily Planet Rooftop, 6:40 PM. The dome is gone. The collector probe hangs cracked and sparking above the clouds.
+* Brainiac: (signal breaking into static, voice distorted) "Dome integrity lost. This sector is... not worth the bandwidth."
+The collector probe retreats silently into deep space—no wreckage left behind, just a clean empty sky. Clark lands gently beside you and Bruce steps out of the shadows of the rooftop stairwell—tired, cowl down, holding a slim slate showing three overlapping frequency rings.
 * Batman: (flat, no fluff) "Warehouse 14. Arkham. Metallo. Now this probe. They weren't random."
 * Superman: (quiet warmth, resting a hand briefly on your shoulder) "Somebody in orbit has been flagging Earth's tech—and metas—on purpose. We're done leaving you on the ground."
 (Bruce taps the slate once. A crisp white-and-blue Zeta-Tube orbital authorization code blinks to life between the three of you.)
@@ -1709,6 +1719,7 @@ ________________
 
 Scene 2 — Yellow on the Runway
 Ferris Air Main Runway, 5:22 PM. Heat shimmer rippling off cracked asphalt. A sleek, razor-edged Qwardian / Sinestro Corps scout probe slams down fifty yards past the tower, throwing up a wave of dust and harsh amber-yellow light. Hal's green construct shield flashes bright against the glare—sputtering slightly at the edges as the yellow fear-frequency pushes back against his willpower.
+* Sinestro: (cool, amused, voice carrying across the yellow channel) "Hal Jordan, still frightened of the dark. Let us see what your new recruit is worth."
 * Hal Jordan: (gritting his teeth, effortless dry humor holding thin) "Great. Qwardian hardware. Always love when the sky drops yellow things on my favorite runway. Ground crew's pinned in Hangar 3—take the flank!"
 Choice — Break the scout probe's lock before the yellow field spreads:
 * 1. Sever the Probe's Yellow Relay (Tactics or Composure DC 13) — Disrupt the brass-and-ceramic frequency collar mounted under the probe's nose.
@@ -1778,6 +1789,7 @@ ________________
 
 Scene 2 — The Breaking Point
 Coast City Pier, 6:06 PM. Hal's green shield cracks clean in half under a synchronized triple lance from the Sinestro Corps vanguard—dropping him hard onto the wet boardwalk planks, ring blinking flat amber-red. Fear thickens across the block like fog. Every instinct in your chest screams to pull back.
+* Sinestro: (cold triumph, voice sharp across the pier) "Fear suits this city. Break the rest of them."
 * Hal Jordan: (pushes up on one elbow, breathing hard, grim half-grin) "Ring's tapped... battery's back in orbit. Look—you don't need a folder or a badge right now. Just hold the line till the street clears."
 Choice — Hold the pier before the vanguard sweeps the boulevard:
 * 1. Step Straight in Front of Hal (Impact or Resilience DC 13) — Eat the vanguard's suppression blast yourself so Green Lantern stays breathing.
@@ -2197,6 +2209,7 @@ ________________
 
 Scene 3 — The Talon Breach
 Wayne Manor Library / Batcave Entrance, 11:44 PM. A single, terrifyingly silent Talon drops from the shadows above the bookshelves—owl mask pale in the lightning flash, cold steel blades aimed straight at the study door to send Bruce a message.
+* Alfred: (quick and sharp, all courtesy set aside) "East gallery shutter is wired and waiting. Say when."
 Choice — Hold the Manor with Alfred:
 * 1. Intercept & Out-Think the Talon (Reflex or Tactics DC 13) — Use the narrow antique bookshelves and your Archetype to break his momentum without wrecking the room.
    * Success: Talon pinned flat; Alfred triggers the east gallery shutter assist cleanly. (+2 Green, +10% League Trust → unlocks Scene 3A: Clean Hold)
@@ -2213,6 +2226,7 @@ ________________
 
 Scene 4 — Page-Turn Hook (The Court's Subcontractor)
 Wayne Manor Library, 1:12 AM. Bruce and Dick return battered as dawn threatens. Bruce checks Alfred first—quiet, total relief—before dropping a single shattered Talon mask casing onto the steel table beside the Arkham breaker and No Man's Land crate stamp.
+* Alfred: (tie askew, a smudge of dust on his cheek, voice dry) "I shall put the kettle back on. Do try to keep the noise down next time."
 Inside the Talon's alloy lining blinks one tiny, unmistakable off-world frequency anomaly pointing way past Gotham.
 (Cut to: rain drumming on an East End warehouse roof above a single matte-red helmet resting on a wet crate — Chapter 6: Under the Red Hood.)
 44. Playable Script: Chapter 33 — The Final Choice (The Three Endgames)
@@ -2303,7 +2317,7 @@ ________________
 
 Scene 2 — Omega Horizon
 Watchtower Command Ring — Outer Vacuum, 22:57 UTC. Twin crimson Omega Beams tear across the hull plating—zig-zagging effortlessly past Hal's emerald shield and forcing Superman hard onto one knee against the docking bulkhead. Wonder Woman deflects the glancing arc off her gauntlets while Flash races to pull an unshielded sensor wing clear.
-* Darkseid: (calm, matter-of-fact) "Your seven chairs hold only until one breaks."
+* Darkseid: (armor scored, Omega light flaring wild, matter-of-fact) "Your seven chairs hold only until one breaks."
 Choice — Break Darkseid's momentum before he reaches the core:
 * 1. Intercept the Omega Beams With Tier 5 + Ring (Archetype Power Stat or Composure DC 14) — Redirect the twin crimson arcs straight away from Superman and the Watchtower hull.
    * Success: Beams scatter wide into open vacuum; Darkseid's stride pauses for the first time. (+2 Green, +5% League Trust → unlocks Scene 3A: Standing Together)
@@ -2859,6 +2873,7 @@ ________________
 Scene 4 — Page-Turn Hook (Back to the Quiet Deck)
 High Orbit — Watchtower Docking Vector, 7:18 PM. The sky above Coast City is empty and quiet again. No yellow streaks left in Sector 2814. Hal glides up beside you, emerald glow steady and unhurried, matching your speed toward the brushed-titanium silhouette of the Watchtower hovering against the stars.
 * Hal Jordan: (easy, genuine—the old grudge completely gone) "Look, I'm still gonna give Bruce grief about the folders when we get inside. That's just tradition. But he was right about one thing—you earned a seat up here."
+* Sinestro: (voice frayed, ring light sputtering over the comm) "Enjoy the quiet, Jordan. The Corps remembers."
 (Inside the Watchtower airlock, all seven chairs around the central table are lit green for the first time since Chapter 12. Standing quietly by the sweeping glass—hands clasped behind his back, eyes steady on the four converging data trails—is Martian Manhunter.)
 * Martian Manhunter: (calm, low, deliberate) "The four trails match. Central City. Themyscira. The Atlantic Trench. Coast City. It is time you lowered your walls—I need to show you what actually built you."
 (Cut to: the Watchtower deck lights dimming silent as four holographic maps snap together into a single glowing Reach insignia — Chapter 25: The Quiet Deck (Martian Manhunter).)
