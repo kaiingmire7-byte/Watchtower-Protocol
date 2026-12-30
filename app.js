@@ -465,6 +465,14 @@
     return n;
   }
   function scrollTop() { try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
+  // Comic page-turn overlay: restarts the CSS flip every time the story enters a new scene.
+  function playPageTurn() {
+    var node = $("pageTurn");
+    if (!node || !node.classList) return;
+    node.classList.remove("play");
+    if (typeof node.offsetWidth === "number") { void node.offsetWidth; }
+    node.classList.add("play");
+  }
   function logPush(text) {
     state.log.unshift(text);
     if (state.log.length > 80) state.log.length = 80;
@@ -1009,6 +1017,7 @@
     saveState();
     render();
     scrollTop();
+    playPageTurn();
   }
 
   function navigateTo(target) {
@@ -1037,6 +1046,7 @@
     saveState();
     render();
     scrollTop();
+    playPageTurn();
   }
 
   function continueAuto() {
@@ -1936,6 +1946,62 @@
     return ch ? (ch.place || ch.title) : (state.profile.origin || "Origin Prologue");
   }
 
+  // Art panel: show art/<sceneId>, else art/chNN for the chapter, else art/<prologueId> for a prologue,
+  // else the blue placeholder box. Each base name is tried as .png, then .jpg. All candidates are
+  // checked in parallel so a missing scene image does not delay the chapter or prologue image.
+  var ART_EXTS = [".png", ".jpg"];
+  var artState = { key: null, token: 0, cache: {} };
+  function updateArtPanel(sc, ch, pr) {
+    var key = sc.id + "|" + (ch ? ch.num : (pr ? pr.id : "pro"));
+    if (key === artState.key) return;
+    artState.key = key;
+    var token = ++artState.token;
+    var panel = $("artPanel"), img = $("artImg");
+    if (!panel || !img || !panel.classList) return;
+    var bases = ["art/" + sc.id];
+    if (ch) {
+      var n = Number(ch.num);
+      bases.push("art/ch" + (n < 10 ? "0" + n : String(n)));
+    }
+    if (pr && pr.id) bases.push("art/" + pr.id);
+    var sources = [];
+    bases.forEach(function (b) { ART_EXTS.forEach(function (x) { sources.push(b + x); }); });
+    var results = sources.map(function (s) {
+      return artState.cache[s] === true ? "ok" : artState.cache[s] === false ? "no" : null;
+    });
+    var pending = 0;
+    var settled = false;
+    function pick() {
+      if (settled || token !== artState.token) return;
+      var firstOk = -1;
+      for (var i = 0; i < results.length; i++) {
+        if (results[i] === "ok") { firstOk = i; break; }
+      }
+      if (firstOk >= 0) {
+        for (var j = 0; j < firstOk; j++) { if (results[j] === null) return; }
+        settled = true;
+        img.src = sources[firstOk];
+        img.hidden = false;
+        panel.classList.add("has-art");
+      } else if (pending === 0) {
+        settled = true;
+        panel.classList.remove("has-art");
+        img.hidden = true;
+      }
+    }
+    panel.classList.remove("has-art");
+    img.hidden = true;
+    sources.forEach(function (src, i) {
+      if (results[i] !== null) return;
+      pending++;
+      var probe = document.createElement("img");
+      probe.onload = function () { artState.cache[src] = true; results[i] = "ok"; pending--; pick(); };
+      probe.onerror = function () { artState.cache[src] = false; results[i] = "no"; pending--; pick(); };
+      probe.src = src;
+    });
+    pick();
+  }
+
   function render() {
     updateHud();
     if (!state.created) {
@@ -1959,6 +2025,7 @@
     var artTag = ch ? ("Chapter " + ch.num + " · " + (ch.place || ch.title)) : ("Origin Prologue · " + (pr ? pr.origin : ""));
     $("artTag").textContent = artTag.toUpperCase();
     $("artNote").textContent = "Art Slot (16:9): " + (ch ? ("Chapter " + ch.num + " · " + ch.title) : (pr ? pr.origin + " Prologue" : "Origin Prologue")) + " — " + (sc.title || "");
+    updateArtPanel(sc, ch, pr);
 
     // Scene meta
     $("sceneChapter").textContent = ch ? ("Chapter " + ch.num + " of 33 · " + ch.title) : ("Origin Prologue · " + (pr ? pr.origin : ""));
