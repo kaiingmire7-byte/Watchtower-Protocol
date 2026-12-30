@@ -593,6 +593,71 @@ note(`content: ${optionCount} options (${checkOptionCount} with checks, ${checkO
   note(`token sanity: scanned ${nodeCount} data nodes (origins, check stats/DCs, fx scopes/stats/colors)`);
 }
 
+// ---------- art file usage ----------
+{
+  const ART_DIR = path.join(ROOT, "art");
+  if (fs.existsSync(ART_DIR)) {
+    const artFiles = new Set();
+    for (const name of fs.readdirSync(ART_DIR)) {
+      if (fs.statSync(path.join(ART_DIR, name)).isFile()) artFiles.add(name);
+    }
+    const portraitFiles = [];
+    const PORTRAIT_DIR = path.join(ART_DIR, "portraits");
+    if (fs.existsSync(PORTRAIT_DIR)) {
+      for (const name of fs.readdirSync(PORTRAIT_DIR)) {
+        if (fs.statSync(path.join(PORTRAIT_DIR, name)).isFile()) portraitFiles.push(name);
+      }
+    }
+    const used = new Set();
+    const resolveArt = (bases) => {
+      for (const b of bases) {
+        for (const ext of [".png", ".jpg"]) {
+          if (artFiles.has(b + ext)) return b + ext;
+        }
+      }
+      return null;
+    };
+    for (const ch of chapters) {
+      const nn = String(ch.num).padStart(2, "0");
+      for (const sc of Object.values(ch.scenes || {})) {
+        const hit = resolveArt([sc.id, "ch" + nn]);
+        if (hit) used.add(hit);
+      }
+    }
+    for (const pr of prologues) {
+      for (const sc of Object.values(pr.scenes || {})) {
+        const hit = resolveArt([sc.id, pr.id]);
+        if (hit) used.add(hit);
+      }
+    }
+    const appSrc = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+    const portraitTable = appSrc.match(/var PORTRAIT_ART = \{([^}]*)\}/);
+    const portraitArt = {};
+    if (portraitTable) {
+      for (const pair of portraitTable[1].matchAll(/(\w+)\s*:\s*"([^"]+)"/g)) portraitArt[pair[1]] = pair[2];
+    } else {
+      err("app.js: PORTRAIT_ART table not found (art usage check)");
+    }
+    const MOODS_OK = new Set(["calm", "intense", "battleworn"]);
+    const markedPortraits = new Set();
+    const walkSay = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) { node.forEach(walkSay); return; }
+      if (node.t === "say" && node.who) {
+        const mood = MOODS_OK.has(node.mood) ? node.mood : "calm";
+        const base = portraitArt[node.who];
+        if (base) markedPortraits.add(base + "_" + mood + ".jpg");
+      }
+      for (const k of Object.keys(node)) walkSay(node[k]);
+    };
+    walkSay({ chapters, prologues });
+    for (const name of portraitFiles) if (markedPortraits.has(name)) used.add("portraits/" + name);
+    for (const name of artFiles) if (!used.has(name)) err(`art file is never used in the game: art/${name}`);
+    for (const name of portraitFiles) if (!used.has("portraits/" + name)) err(`portrait is never used in the game: art/portraits/${name}`);
+    note(`art usage: ${used.size} of ${artFiles.size + portraitFiles.length} image files are used by scenes, chapters, prologues, or dialogue`);
+  }
+}
+
 // ---------- report ----------
 const report = [];
 report.push("=== WATCHTOWER PROTOCOL — CAMPAIGN VERIFICATION ===");
