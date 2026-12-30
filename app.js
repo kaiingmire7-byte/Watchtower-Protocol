@@ -317,7 +317,7 @@
 
   function uiState() {
     return {
-      banner: null, useSurge: false, improvPrompt: false,
+      useSurge: false, improvPrompt: false,
       sheetTab: "hero", toastQueue: [], toastVisible: false, toastTimer: null, lastToast: ""
     };
   }
@@ -1055,8 +1055,8 @@
     var sc = ref.scene;
     var target = sc.autoNext;
     if (!target) return;
-    if (target === "__next__") { ui.banner = null; advanceChapter(); return; }
-    if (target === "__ledger__") { ui.banner = null; goLedger(); return; }
+    if (target === "__next__") { advanceChapter(); return; }
+    if (target === "__ledger__") { goLedger(); return; }
     var dest = getRef(target);
     if (dest && dest.scene.isShared3 && (sc.num === "3A" || sc.num === "3B")) {
       var hasBonus = (sc.blocks || []).some(function (b) { return b.t === "text" && !b.when && /^\(Bonus:/.test((b.text || "").trim()); });
@@ -1066,7 +1066,6 @@
         dc: (sc.num === "3B" && hasPenalty && !state.suppressB3) ? 1 : 0
       };
     }
-    ui.banner = null;
     gotoScene(target);
   }
 
@@ -1139,7 +1138,16 @@
     if (b.rollLine) {
       var rw = el("div", "beat-roll");
       rw.appendChild(el("span", "beat-label", b.usedAdv ? "DICE / DC BREAKDOWN · ADVANTAGE (1 SURGE SPENT)" : "DICE / DC BREAKDOWN"));
-      rw.appendChild(el("div", "beat-roll-line", b.rollLine + (b.roll && b.roll.crit ? " CRITICAL SUCCESS!" : b.roll && b.roll.fumble ? " CRITICAL FAILURE — POWER SURGE!" : "")));
+      var rrow = el("div", "beat-roll-row");
+      if (b.roll) {
+        var stamp = el("div", "d20-stamp " + (b.roll.passed ? "pass" : "fail") + (b.roll.crit ? " crit" : "") + (b.roll.fumble ? " fumble" : ""));
+        stamp.appendChild(el("span", "d20-num", String(b.roll.kept)));
+        stamp.appendChild(el("span", "d20-lbl", "D20"));
+        stamp.setAttribute("title", "d20 roll " + b.roll.kept + " vs DC " + b.roll.dc);
+        rrow.appendChild(stamp);
+      }
+      rrow.appendChild(el("div", "beat-roll-line", b.rollLine + (b.roll && b.roll.crit ? " CRITICAL SUCCESS!" : b.roll && b.roll.fumble ? " CRITICAL FAILURE — POWER SURGE!" : "")));
+      rw.appendChild(rrow);
       card.appendChild(rw);
     }
     if (b.deltas && b.deltas.length) {
@@ -1309,7 +1317,6 @@
     if (!ref) return;
     var sc = ref.scene, ch = ref.chapter, scope = scopeOf(sc);
     if (optionLocked(option, scope)) return;
-    ui.banner = null;
     var oi = (sc.options || []).indexOf(option);
     var label = optionLabelFor(option);
 
@@ -1381,7 +1388,6 @@
     if (!ref) return;
     var sc = ref.scene, scope = scopeOf(sc), imp = improvFor(sc);
     if (!imp || state.improvUsed[sc.id]) return;
-    ui.banner = null;
 
     if (mode === "cancel") { ui.improvPrompt = false; render(); return; }
 
@@ -1462,7 +1468,6 @@
     var ref = getRef(state.sceneId);
     if (!ref) return;
     var sc = ref.scene, scope = scopeOf(sc);
-    ui.banner = null;
     var adj = adjustedOptions(e.check, scope, true).sort(byScore);
     var chosen = adj.length ? adj[0] : { stat: "Composure", dc: 13, mod: 0 };
     var usedAdv = !!(ui.useSurge && state.surges > 0);
@@ -1542,8 +1547,7 @@
       L.epilogue.forEach(function (b) {
         if (b.t === "say") epi.appendChild(sayRow(b));
         else {
-          var p = el("p", "narrative", b.text || "");
-          if (b.kind === "epilogue") { p.style.color = "#8a2b0a"; p.style.fontWeight = "800"; }
+          var p = el("p", "narrative caption-box" + (b.kind === "epilogue" ? " epilogue-note" : ""), personalize(b.text || ""));
           epi.appendChild(p);
         }
       });
@@ -1633,19 +1637,8 @@
     $("tzRuthless").classList.toggle("dom", total > 0 && dom === "Ruthless");
   }
 
-  function renderBanner() {
-    var b = ui.banner, box = $("rollBanner");
-    if (!b) { box.classList.remove("show", "fail", "mixed"); $("rollTitle").textContent = ""; $("rollDetail").textContent = ""; $("rollFx").textContent = ""; return; }
-    $("rollTitle").textContent = b.title || "";
-    $("rollDetail").textContent = b.detail || "";
-    $("rollFx").textContent = b.fx || "";
-    box.classList.add("show");
-    box.classList.toggle("fail", !!b.fail);
-    box.classList.toggle("mixed", !!b.mixed);
-  }
-
   // Character portraits: art/portraits/<name>_<mood>.jpg, else the initials badge.
-  var PORTRAIT_ART = { superman: "superman" };
+  var PORTRAIT_ART = { superman: "superman", nightwing: "nightwing", alfred: "alfred", lois: "lois", jimmy: "jimmy", batman: "batman", redhood: "redhood", flash: "flash", aquaman: "aquaman", wonder: "wonder", jonn: "jonn", lantern: "lantern", zatanna: "zatanna", swamp: "swamp", fate: "fate", lex: "lex", metallo: "metallo", brainiac: "brainiac", sinestro: "sinestro", darkseid: "darkseid" };
   var PORTRAIT_MOODS = { calm: true, intense: true, battleworn: true };
   function portraitNode(b) {
     var base = PORTRAIT_ART[b.who || ""];
@@ -1667,7 +1660,7 @@
   function sayRow(b) {
     var row = el("div", "dialogue-row " + (b.who || ""));
     row.appendChild(portraitNode(b));
-    var box = el("div", "");
+    var box = el("div", "balloon");
     var nameLine = el("div", "speaker-name");
     nameLine.appendChild(document.createTextNode(b.name || ""));
     if (b.dir) {
@@ -1692,7 +1685,7 @@
       wrap.appendChild(el("div", "cond-text", personalize(b.text || "")));
       return wrap;
     }
-    return el("p", "narrative", personalize(b.text || ""));
+    return el("p", "narrative caption-box", personalize(b.text || ""));
   }
 
   function flawPanel(sc) {
@@ -1709,11 +1702,11 @@
   function ringPanel(sc) {
     var p = el("div", "ring-panel");
     p.appendChild(el("div", "ring-title", "The Ring Selection · Automatic Emotional Spectrum Milestone"));
-    (sc.ring.intro || []).forEach(function (t) { p.appendChild(el("p", "narrative", t)); });
+    (sc.ring.intro || []).forEach(function (t) { p.appendChild(el("p", "narrative", personalize(t))); });
     var color = state.lockedRing;
     var info = state.ringInfo || {};
     var line = ringLineFor(color, sc);
-    p.appendChild(el("div", "ring-line", line));
+    p.appendChild(el("div", "ring-line", personalize(line)));
     var chips = el("div", "");
     chips.style.display = "flex"; chips.style.flexWrap = "wrap"; chips.style.gap = "5px";
     var chip = el("span", "chip ring", "LOCKED RING · " + String(color).toUpperCase() + " — " + ((COLOR_INFO[color] || {}).aspect || ""));
@@ -1730,7 +1723,7 @@
     p.appendChild(el("div", "ring-note", note));
     if (color !== "Green") {
       var comp = Number(state.stats.Composure || 0);
-      p.appendChild(el("div", "ring-note", "Optional override: " + (sc.ring.override || "Reject the ring's pull to force Green.") + " (Composure " + signed(comp) + " vs DC " + (sc.ring.overrideDc || 14) + ".)"));
+      p.appendChild(el("div", "ring-note", "Optional override: " + personalize(sc.ring.override || "Reject the ring's pull to force Green.") + " (Composure " + signed(comp) + " vs DC " + (sc.ring.overrideDc || 14) + ".)"));
     }
     var accept = el("button", "offer-btn");
     accept.type = "button";
@@ -1768,7 +1761,7 @@
     sh.appendChild(el("span", "", (save.surgeCost || 1) + " Heroic Surge · Automatic Save"));
     sh.appendChild(el("span", "chip intel", "Surges: " + state.surges));
     saveBtn.appendChild(sh);
-    saveBtn.appendChild(el("div", "ob-desc", (save.text || "") + (fxSummary(save.fx) ? " (" + fxSummary(save.fx) + ")" : "")));
+    saveBtn.appendChild(el("div", "ob-desc", personalize(save.text || "") + (fxSummary(save.fx) ? " (" + fxSummary(save.fx) + ")" : "")));
     if (state.surges < (save.surgeCost || 1)) { saveBtn.disabled = true; saveBtn.appendChild(el("div", "choice-lock", "No Heroic Surges left this mission.")); }
     saveBtn.addEventListener("click", function () { resolveOffer("save"); });
     wrap.appendChild(saveBtn);
@@ -1780,7 +1773,7 @@
     th.appendChild(el("span", "", "Let the Roll Stand"));
     th.appendChild(el("span", "chip casualty", "Consequence"));
     standBtn.appendChild(th);
-    standBtn.appendChild(el("div", "ob-desc", (stand.text || "") + (fxSummary(stand.fx) ? " (" + fxSummary(stand.fx) + ")" : "")));
+    standBtn.appendChild(el("div", "ob-desc", personalize(stand.text || "") + (fxSummary(stand.fx) ? " (" + fxSummary(stand.fx) + ")" : "")));
     standBtn.addEventListener("click", function () { resolveOffer("stand"); });
     wrap.appendChild(standBtn);
     return wrap;
@@ -1821,7 +1814,7 @@
       impBadge.setAttribute("title", "Table-Talk / Improv: spend 1 Heroic Surge for automatic success, or roll 1d20 + Stat vs DC (" + badge + "). Once per scene.");
       head.appendChild(impBadge);
       btn.appendChild(head);
-      btn.appendChild(el("div", "improv-desc", imp.desc || ""));
+      btn.appendChild(el("div", "improv-desc", personalize(imp.desc || "")));
       btn.addEventListener("click", function () {
         if (state.surges > 0) { ui.improvPrompt = true; render(); }
         else resolveImprov("roll");
@@ -1834,7 +1827,7 @@
     var h2 = el("div", "improv-head");
     h2.appendChild(el("span", "", "Table-Talk / Improv — choose how to resolve it"));
     box.appendChild(h2);
-    box.appendChild(el("div", "improv-desc", imp.desc || ""));
+    box.appendChild(el("div", "improv-desc", personalize(imp.desc || "")));
     wrap.appendChild(box);
     var opts = el("div", "improv-options");
     var spend = el("button", "offer-btn");
@@ -1866,9 +1859,13 @@
   }
 
   function choiceLegend() {
-    var box = el("div", "choice-legend");
+    var box = document.createElement("details");
+    box.className = "choice-legend";
     box.setAttribute("title", "Badge = Roll 1d20 + Stat vs DC. OR lanes show both options. Story picks skip the dice. Surge and Improv cost 1 Heroic Surge.");
-    box.appendChild(el("div", "legend-tag", "How to read the badges"));
+    var sum = document.createElement("summary");
+    sum.className = "legend-tag";
+    sum.textContent = "How to read the badges";
+    box.appendChild(sum);
     box.appendChild(el("div", "legend-line", "Badge = Roll 1d20 + Stat vs DC. Meet or beat the DC to pass."));
     box.appendChild(el("div", "legend-line", "OR lanes (Stat A · DC a OR Stat B · DC b) = either stat can win; the engine rolls the better lane."));
     box.appendChild(el("div", "legend-line", "Story = no dice. Your pick applies its effects, then a reaction beat shows first."));
@@ -1890,7 +1887,7 @@
 
     // Ch 33 Scene 2: three endgames
     if (sc.endgames && sc.endgames.length) {
-      sc.endgames.forEach(function (e) {
+      sc.endgames.forEach(function (e, ei) {
         var cls = e.ending === "THE PARAGON" ? "paragon" : e.ending === "THE THREAT" ? "threat" : "wildcard";
         var card = el("div", "endgame-card " + cls);
         card.appendChild(el("div", "eg-name", e.label));
@@ -1900,6 +1897,7 @@
         var btn = el("button", "choice-btn");
         btn.type = "button";
         var head = el("div", "choice-head");
+        head.appendChild(el("span", "choice-no", "0" + (ei + 1)));
         var cl = el("span", "cl", "Choose " + e.ending);
         head.appendChild(cl);
         head.appendChild(badgeNode(badge));
@@ -1913,12 +1911,14 @@
     }
 
     if (sc.options && sc.options.length) {
-      sc.options.forEach(function (o) {
+      sc.options.forEach(function (o, oi) {
         var locked = optionLocked(o, scope);
-        var btn = el("button", "choice-btn");
+        var laneCls = locked ? " locked-lane" : (o.check ? "" : " story-lane");
+        var btn = el("button", "choice-btn" + laneCls);
         btn.type = "button";
         if (locked) btn.disabled = true;
         var head = el("div", "choice-head");
+        head.appendChild(el("span", "choice-no", (oi + 1 < 10 ? "0" : "") + (oi + 1)));
         head.appendChild(el("span", "cl", optionLabelFor(o)));
         var badge = checkBadge(o, scope, true);
         var lockTip = "Locked by your −1 Signature Flaw: this check needs a Heroic Surge in this scene. Turn the pre-roll Surge toggle ON (costs 1 Surge) to attempt it.";
@@ -2051,26 +2051,40 @@
     $("sceneChapter").textContent = ch ? ("Chapter " + ch.num + " of 33 · " + ch.title) : ("Origin Prologue · " + (pr ? pr.origin : ""));
     $("sceneLocation").textContent = (sc.label || "Scene") + (sc.title ? " · " + sc.title : "");
     var loc = sceneLocation(sc, ch);
-    $("sceneLocLine").style.display = loc ? "block" : "none";
-    $("sceneLocLine").textContent = loc || "";
-
-    renderBanner();
+    // Cold-Open Splash header: chapter, location, time and art stay pinned above the scene page.
+    var coldOpen = ch ? (sc.id === ch.start) : !!(pr && pr.start === sc.id);
+    var splashEl = $("splash");
+    if (splashEl && splashEl.classList) splashEl.classList.toggle("cold-open", coldOpen);
+    var chapterLine = ch ? ("CHAPTER " + ch.num + " OF 33") : "ORIGIN PROLOGUE";
+    $("splashKicker").textContent = (coldOpen ? "COLD OPEN · " + chapterLine : chapterLine + " · " + String(sc.label || "SCENE").toUpperCase());
+    $("splashTitle").textContent = ch ? ch.title : (pr ? pr.title : "Origin Prologue");
+    $("splashWhere").textContent = loc || (ch ? (ch.place || ch.title) : (pr ? pr.origin : "Origin Prologue"));
 
     // Scene body (the Chapter 33 ledger scene uses only the engine ledger, not the doc's template lines)
     var body = $("sceneBody");
     body.innerHTML = "";
     var isLedger = (sc.id === "ch33_s3");
     if (!isLedger) {
+      // First plain narration block of the scene becomes the muted-yellow scene-opener caption strip.
+      var openerDone = false;
+      function addBlock(b) {
+        var node = blockNode(b);
+        if (!openerDone && b.t !== "say" && !b.when) {
+          if (node && node.classList) node.classList.add("caption-opener");
+          openerDone = true;
+        }
+        body.appendChild(node);
+      }
       // Shared Scene 3 ("Action Choices") has no prose of its own: carry the 3A/3B opening text onto it so the screen is not blank.
       if (sc.isShared3 && state.prevSceneId) {
         var prevRef = getRef(state.prevSceneId);
         if (prevRef && prevRef.scene && !prevRef.scene.isShared3 && /_s3[ab]$/.test(prevRef.scene.id) && prevRef.chapter && ch && prevRef.chapter.num === ch.num) {
-          prevRef.scene.blocks.forEach(function (b) { if (!b.when || condMet(b.when)) body.appendChild(blockNode(b)); });
+          prevRef.scene.blocks.forEach(function (b) { if (!b.when || condMet(b.when)) addBlock(b); });
         }
       }
       (sc.blocks || []).forEach(function (b) {
         if (b.when && !condMet(b.when)) return;
-        body.appendChild(blockNode(b));
+        addBlock(b);
       });
     }
     if (sc.flaw) { var fp = flawPanel(sc); if (fp) body.appendChild(fp); }
@@ -2294,6 +2308,7 @@
     var total = 0, seen = 0;
     var choiceCount = ((state.flowchart && state.flowchart.choices) || []).length;
     var head = el("div", "fc-head");
+    head.appendChild(el("div", "fc-kicker", "ISSUE PROOF · BRANCH MAP"));
     var pr = PROLOGUE_BY_ORIGIN[state.profile.origin];
     var prItems = [];
     if (pr) {
@@ -2339,7 +2354,7 @@
     }
     if (tab === "flowchart") {
       $("sheetTitle").textContent = "Story Flowchart";
-      $("sheetSub").textContent = "Chapter → Scene → Branch · Reached nodes are in color, unseen branches are dimmed.";
+      $("sheetSub").textContent = "Issue Proof · Branch Map — inked paths are reached; ghosted branches stay locked.";
       if (!state.created) { root.appendChild(el("div", "hint", "Create a hero to start the Story Flowchart.")); return; }
       renderFlowchart(root);
       return;
