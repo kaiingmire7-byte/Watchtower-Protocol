@@ -1644,9 +1644,29 @@
     box.classList.toggle("mixed", !!b.mixed);
   }
 
+  // Character portraits: art/portraits/<name>_<mood>.jpg, else the initials badge.
+  var PORTRAIT_ART = { superman: "superman" };
+  var PORTRAIT_MOODS = { calm: true, intense: true, battleworn: true };
+  function portraitNode(b) {
+    var base = PORTRAIT_ART[b.who || ""];
+    if (!base) return el("div", "portrait", b.code || "??");
+    var mood = PORTRAIT_MOODS[b.mood] ? b.mood : "calm";
+    var p = el("div", "portrait has-img");
+    var img = document.createElement("img");
+    img.className = "portrait-img";
+    img.src = "art/portraits/" + base + "_" + mood + ".jpg";
+    img.alt = "";
+    img.onerror = function () {
+      p.className = "portrait";
+      p.textContent = b.code || "??";
+    };
+    p.appendChild(img);
+    return p;
+  }
+
   function sayRow(b) {
     var row = el("div", "dialogue-row " + (b.who || ""));
-    row.appendChild(el("div", "portrait", b.code || "??"));
+    row.appendChild(portraitNode(b));
     var box = el("div", "");
     var nameLine = el("div", "speaker-name");
     nameLine.appendChild(document.createTextNode(b.name || ""));

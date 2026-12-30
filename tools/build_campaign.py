@@ -494,6 +494,44 @@ def speaker_info(name):
     return slug, code[:3], base
 
 
+# Portrait mood for Superman's dialogue lines, keyed by the line's stage direction.
+# Moods map to art/portraits/superman_<mood>.jpg (calm = normal).
+SUPERMAN_MOODS = {
+    "voice low, completely flat": "intense",
+    "crushes the drone's weapon pod surgically with one hand, then looks back over his shoulder—warmth returning": "calm",
+    "easy, half-smiling at Lois": "calm",
+    "handing you a chilled bottle of water, easy warmth": "calm",
+    "smile fading, voice quiet": "intense",
+    "standing calmly beside you in his suit, voice low and steady": "calm",
+    "voice strained, flat": "battleworn",
+    "voice quiet, steady warmth": "battleworn",
+    "already hovering ten feet off the plaza marble, cape flat in the dead air, eyes locked on the upper dome": "intense",
+    "quiet warmth, resting a hand briefly on your shoulder": "calm",
+    "stepping beside you, hand tense on the doorframe": "intense",
+    "voice low and steady over open comms, hovering ahead of the ring formation": "intense",
+    "voice low, completely steady over the open League band": "intense",
+    "quiet, genuine smile": "calm",
+}
+
+
+def say_mood(slug, dirn):
+    if slug != "superman":
+        return None
+    mood = SUPERMAN_MOODS.get(dirn)
+    if mood is None:
+        warn(f"[superman] no portrait mood for stage direction: {dirn!r}")
+        return "calm"
+    return mood
+
+
+def say_block(name, slug, code, dirn, text):
+    block = {"t": "say", "name": name, "who": slug, "code": code, "dir": dirn, "text": text}
+    mood = say_mood(slug, dirn)
+    if mood:
+        block["mood"] = mood
+    return block
+
+
 def flatten_dialogue(name, rest):
     """Normalise dialogue lines into a list of block dicts (some lines have a lead-in sentence)."""
     blocks = []
@@ -502,10 +540,10 @@ def flatten_dialogue(name, rest):
     dirn, text = split_dir(rest)
     if dirn and text:
         slug, code, base = speaker_info(name)
-        blocks.append({"t": "say", "name": name, "who": slug, "code": code, "dir": dirn, "text": text})
+        blocks.append(say_block(name, slug, code, dirn, text))
         return blocks
     slug, code, base = speaker_info(name)
-    blocks.append({"t": "say", "name": name, "who": slug, "code": code, "dir": "", "text": rest})
+    blocks.append(say_block(name, slug, code, "", rest))
     return blocks
 
 
@@ -1077,8 +1115,7 @@ def parse_endgames(lines, ctx):
                 dirn, text = split_dir(md.group(2))
                 slug, code, base = speaker_info(md.group(1))
                 cur.setdefault("outcomeBlocks", [])
-                cur["outcomeBlocks"].append({"t": "say", "name": md.group(1).strip(), "who": slug, "code": code,
-                                             "dir": dirn, "text": text})
+                cur["outcomeBlocks"].append(say_block(md.group(1).strip(), slug, code, dirn, text))
                 continue
             cur.setdefault("outcomeBlocks", [])
             cur["outcomeBlocks"].append({"t": "text", "text": sub})
