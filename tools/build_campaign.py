@@ -494,32 +494,157 @@ def speaker_info(name):
     return slug, code[:3], base
 
 
-# Portrait mood for Superman's dialogue lines, keyed by the line's stage direction.
-# Moods map to art/portraits/superman_<mood>.jpg (calm = normal).
-SUPERMAN_MOODS = {
-    "voice low, completely flat": "intense",
-    "crushes the drone's weapon pod surgically with one hand, then looks back over his shoulder—warmth returning": "calm",
-    "easy, half-smiling at Lois": "calm",
-    "handing you a chilled bottle of water, easy warmth": "calm",
-    "smile fading, voice quiet": "intense",
-    "standing calmly beside you in his suit, voice low and steady": "calm",
-    "voice strained, flat": "battleworn",
-    "voice quiet, steady warmth": "battleworn",
-    "already hovering ten feet off the plaza marble, cape flat in the dead air, eyes locked on the upper dome": "intense",
-    "quiet warmth, resting a hand briefly on your shoulder": "calm",
-    "stepping beside you, hand tense on the doorframe": "intense",
-    "voice low and steady over open comms, hovering ahead of the ring formation": "intense",
-    "voice low, completely steady over the open League band": "intense",
-    "quiet, genuine smile": "calm",
+# Portrait mood for dialogue lines, keyed by speaker slug and the line's stage direction.
+# Moods map to art/portraits/<slug>_<mood>.jpg (calm = normal). A speaker in this
+# table with no matching direction falls back to calm and logs a warning.
+PORTRAIT_MOODS = {
+    "superman": {
+        "voice low, completely flat": "intense",
+        "crushes the drone's weapon pod surgically with one hand, then looks back over his shoulder—warmth returning": "calm",
+        "easy, half-smiling at Lois": "calm",
+        "handing you a chilled bottle of water, easy warmth": "calm",
+        "smile fading, voice quiet": "intense",
+        "standing calmly beside you in his suit, voice low and steady": "calm",
+        "voice strained, flat": "battleworn",
+        "voice quiet, steady warmth": "battleworn",
+        "already hovering ten feet off the plaza marble, cape flat in the dead air, eyes locked on the upper dome": "intense",
+        "quiet warmth, resting a hand briefly on your shoulder": "calm",
+        "stepping beside you, hand tense on the doorframe": "intense",
+        "voice low and steady over open comms, hovering ahead of the ring formation": "intense",
+        "voice low, completely steady over the open League band": "intense",
+        "quiet, genuine smile": "calm",
+    },
+    "nightwing": {
+        "": "calm",
+        "easy, conversational, zero lecture energy": "calm",
+        "crouching beside you on the wet awning": "calm",
+        "snapping a photo for Bruce": "calm",
+        "crouching by the crew lead, checking a pulse he already knows isn't there, voice tight": "intense",
+        "dropping quietly beside you on the awning": "calm",
+        "quiet, not making it tragic—just honest": "calm",
+        "stepping forward half a pace from the bridge hatch, easy warmth holding steady": "calm",
+        "easy grin from the doorway": "calm",
+        "catches your eye—quiet understanding": "calm",
+        "voice tight, heartbroken—one last beat before he steps into formation": "intense",
+    },
+    "alfred": {
+        "": "calm",
+    },
+    "lois": {
+        "doesn't slow down": "intense",
+        "clipped, doesn't blink": "calm",
+        "already pulling a stunned security guard clear of the broken glass": "battleworn",
+        "sprinting back out of the revolving doors with two portable analog radios": "intense",
+    },
+    "jimmy": {
+        "lowering his camera with a grin, wiping dust off the lens": "calm",
+        "low behind a concrete bollard, camera up and steady anyway": "battleworn",
+        "tugging a spare lens strap tight over his wrist": "intense",
+    },
+    "batman": {
+        "": "calm",
+        "checks the zip-tied broker, checks Dick, then looks briefly at you without raising his voice": "calm",
+        "flat, no fluff": "calm",
+        "quiet, doesn't blink": "intense",
+        "staring at the empty rack, voice flat and ice-cold": "intense",
+        "doesn't look up, voice flat": "intense",
+        "flat, already stepping toward the console": "calm",
+        "over comms, clipped": "intense",
+        "flat, clipped from the bridge console": "calm",
+        "over comms, urgent and clipped": "intense",
+        "quiet, flat, no hand near his belt": "battleworn",
+        "closes your old matte-black contingency folder once and slides it into the vault slot—no speech, just respect": "calm",
+        "flat, ice-cold": "intense",
+    },
+    "redhood": {
+        "": "intense",
+        "tapping the wet parapet with a gloved knuckle": "calm",
+    },
+    "flash": {
+        "": "calm",
+        "stops right beside you with a paper cup of coffee he definitely didn't have two seconds ago": "calm",
+        "easy grin, visor-free energy, already scanning the rooftops": "calm",
+        "quiet, genuine—all the tension gone from his shoulders": "calm",
+        "quietly, humor fading for a beat": "intense",
+        "jaw tight, dropping low into a defensive stance": "intense",
+        "voice flat, eyes wide": "battleworn",
+    },
+    "aquaman": {
+        "leaning his trident carefully against the bulkhead with a dull thud, blunt": "calm",
+        "flat": "calm",
+        "lifts his trident off the bulkhead with a dull thud": "intense",
+        "doesn't turn around right away, blunt": "calm",
+        "drives the trident tip into the steel grating, steady": "intense",
+        "flat, practical, zero drama": "calm",
+        "flat, cutting straight through": "intense",
+        "flat, already moving toward the floodgate console": "calm",
+        "turning calmly toward the deep-sea descent hatch": "calm",
+        "low, clipped over the suit comm": "intense",
+        "raises the trident, eyes darting from the vault door to the swarm": "intense",
+        "blunt, weary, completely serious": "battleworn",
+        "nods once, blunt respect": "calm",
+    },
+    "wonder": {
+        "nods once, direct and warm without stiffness": "calm",
+        "steady, no contractions": "calm",
+        "stands smoothly, voice calm and direct": "calm",
+        "raises her shield an inch, calm and immovable": "calm",
+        "eyes narrowing slightly, voice quiet and firm": "calm",
+        "steps onto the shingle, voice calm and immovable": "calm",
+        "eyes narrow, flat": "intense",
+        "voice dropping flat and low, hand settling firmly on her sword hilt": "intense",
+        "steps forward beside you, shield low but steady, no contractions": "intense",
+        "calm, direct—no contractions on the boundary, real warmth underneath": "battleworn",
+    },
+    "jonn": {
+        "hands clasped quietly behind his back, unhurried": "calm",
+        "soft, steady": "calm",
+        "calm, low, deliberate": "intense",
+        "calm, deliberate, unhurried": "calm",
+        "voice calm beside you inside the quiet": "battleworn",
+        "quiet, steady": "intense",
+    },
+    "lantern": {
+        "spinning a tiny green construct wrench once around his knuckles, easy grin": "calm",
+        "dry, sharp edge peeking through": "calm",
+        "arms crossed, flat": "intense",
+        "dry, conversational, doesn't drop the grin right away": "calm",
+        "gritting his teeth, effortless dry humor holding thin": "intense",
+        "dry edge gone, dead serious": "intense",
+        "dry edge gone, jaw tight, scanning the harbor": "intense",
+        "pushes up on one elbow, breathing hard, grim half-grin": "battleworn",
+        "quiet, genuine—all the dry edge softened into test-pilot respect": "battleworn",
+        "breath steady again, dry test-pilot grin creeping back over the comm": "battleworn",
+        "emerald aura flaring bright as his ring climbs back toward full charge": "intense",
+        "easy, genuine—the old grudge completely gone": "calm",
+        "emerald aura flaring bright beside your left wing": "intense",
+        "dry smirk": "calm",
+    },
+    "zatanna": {
+        "quick, theatrical without being cheesy, sharp grin": "calm",
+        "backwards incantation snapping crisp off her tongue, dropping two falling sandbags neatly into pillows": "intense",
+        "casual grin fading into genuine focus as she glances at your chest": "battleworn",
+    },
+    "swamp": {
+        "slow, resonant, unhurried—like old timber settling in warm wind": "calm",
+        "calm, heavy, zero anger": "intense",
+        "slow, ancient, quiet finality": "battleworn",
+    },
+    "fate": {
+        "measured, authoritative, zero theatrics": "calm",
+        "quiet, weary empathy": "battleworn",
+        "calm, plain, zero drama": "intense",
+    },
 }
 
 
 def say_mood(slug, dirn):
-    if slug != "superman":
+    table = PORTRAIT_MOODS.get(slug)
+    if table is None:
         return None
-    mood = SUPERMAN_MOODS.get(dirn)
+    mood = table.get(dirn)
     if mood is None:
-        warn(f"[superman] no portrait mood for stage direction: {dirn!r}")
+        warn(f"[{slug}] no portrait mood for stage direction: {dirn!r}")
         return "calm"
     return mood
 
