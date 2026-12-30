@@ -1971,6 +1971,11 @@
   // checked in parallel so a missing scene image does not delay the chapter or prologue image.
   var ART_EXTS = [".png", ".jpg"];
   var artState = { key: null, token: 0, cache: {} };
+  function sceneBeat(sc) {
+    if (!sc || !sc.id) return "s1";
+    var m = String(sc.id).match(/_s(.+)$/);
+    return m ? ("s" + m[1]) : "s1";
+  }
   function updateArtPanel(sc, ch, pr) {
     var key = sc.id + "|" + (ch ? ch.num : (pr ? pr.id : "pro"));
     if (key === artState.key) return;
@@ -1978,6 +1983,35 @@
     var token = ++artState.token;
     var panel = $("artPanel"), img = $("artImg");
     if (!panel || !img || !panel.classList) return;
+    var beat = sceneBeat(sc);
+    panel.classList.remove("beat-s1", "beat-s2", "beat-s3", "beat-s3a", "beat-s3b", "beat-s4");
+    panel.classList.add("beat-" + beat);
+    // Portrait layer for the dialogue/setup beat.
+    var portraitEl = $("artPortrait");
+    if (portraitEl) {
+      if (beat === "s2") {
+        var who = null;
+        if (sc && Array.isArray(sc.blocks)) {
+          for (var bi = 0; bi < sc.blocks.length; bi++) {
+            var blk = sc.blocks[bi];
+            if (blk && blk.t === "say" && blk.who && Object.prototype.hasOwnProperty.call(PORTRAIT_ART, blk.who)) { who = blk.who; break; }
+          }
+        }
+        if (who) {
+          portraitEl.style.backgroundImage = "url('art/portraits/" + PORTRAIT_ART[who] + "_calm.jpg')";
+          portraitEl.hidden = false;
+          portraitEl.classList.add("has-img");
+        } else {
+          portraitEl.hidden = true;
+          portraitEl.classList.remove("has-img");
+          portraitEl.style.backgroundImage = "";
+        }
+      } else {
+        portraitEl.hidden = true;
+        portraitEl.classList.remove("has-img");
+        portraitEl.style.backgroundImage = "";
+      }
+    }
     var bases = ["art/" + sc.id];
     if (ch) {
       var n = Number(ch.num);
