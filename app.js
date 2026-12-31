@@ -2008,7 +2008,7 @@
     "ch33_s1": "art/ch33_splash"
 
   };
-  var artState = { key: null, token: 0, cache: {} };
+  var artState = { key: null, token: 0, cache: {}, current: null };
   function sceneBeat(sc) {
     if (!sc || !sc.id) return "s1";
     var m = String(sc.id).match(/_s(.+)$/);
@@ -2074,17 +2074,22 @@
       if (firstOk >= 0) {
         for (var j = 0; j < firstOk; j++) { if (results[j] === null) return; }
         settled = true;
-        img.src = sources[firstOk];
-        img.hidden = false;
+        var chosen = sources[firstOk];
+        if (artState.current !== chosen || img.hidden) {
+          artState.current = chosen;
+          img.src = chosen;
+          img.hidden = false;
+        }
         panel.classList.add("has-art");
       } else if (pending === 0) {
         settled = true;
+        artState.current = null;
         panel.classList.remove("has-art");
         img.hidden = true;
       }
     }
-    panel.classList.remove("has-art");
-    img.hidden = true;
+    // Keep the previous plate visible while the next scene's art resolves, so scene
+    // changes never flash the placeholder box between images.
     sources.forEach(function (src, i) {
       if (results[i] !== null) return;
       pending++;
