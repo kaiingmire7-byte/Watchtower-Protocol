@@ -2013,6 +2013,8 @@
       }
     }
     var bases = ["art/" + sc.id];
+    // Wire the generated 2x2 grid composite into the ch7 cold open.
+    if (sc && sc.id === "ch7_s1") bases.unshift("art/grid_ch07_10");
     if (ch) {
       var n = Number(ch.num);
       bases.push("art/ch" + (n < 10 ? "0" + n : String(n)));
