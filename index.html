@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Watchtower Protocol: From Blüdhaven to the Watchtower</title>
+  <link rel="icon" type="image/png" href="art/app_icon.png" />
+  <link rel="apple-touch-icon" href="art/app_icon.png" />
   <style>
     /* ============================================================
        WATCHTOWER PROTOCOL — CLASSIC DC COMICS PALETTE (LOCKED)
@@ -438,17 +440,6 @@
     .art-panel.beat-s3::before { left: 0; background: var(--gold); }
     .art-panel.beat-s3::after { right: 0; background: var(--cobalt); }
 
-    /* s3a Clean Win: zoomed plate + bright energy VFX */
-    .art-panel.beat-s3a .art-img { transform: scale(1.15) translate(-3%, -2%); filter: brightness(1.12) contrast(1.08) saturate(1.15); }
-    .art-panel.beat-s3a .art-vfx { display: block; background: radial-gradient(circle at 72% 28%, rgba(255,225,90,0.55), transparent 46%), radial-gradient(circle at 18% 72%, rgba(0,190,255,0.38), transparent 52%); mix-blend-mode: screen; }
-
-    /* s3b Costly/Bad: zoomed opposite crop + damage/static + crimson vignette */
-    .art-panel.beat-s3b .art-img { transform: scale(1.12) translate(3%, 2%); filter: brightness(0.72) contrast(1.22) saturate(0.82); }
-    .art-panel.beat-s3b .art-vfx { display: block; background: radial-gradient(ellipse at center, transparent 38%, rgba(140,0,0,0.62) 100%), repeating-linear-gradient(0deg, rgba(255,255,255,0.07) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
-
-    /* s4 Page-Turn Hook: dark high-contrast plate + vignette frame */
-    .art-panel.beat-s4 .art-img { transform: scale(1.08); filter: brightness(0.48) contrast(1.45) grayscale(0.35); }
-    .art-panel.beat-s4 .art-vfx { display: block; box-shadow: inset 0 0 130px 45px rgba(0,0,0,0.82); }
     .splash-meta {
       border: 2px solid var(--ink);
       border-top: 0;
@@ -1461,7 +1452,7 @@
       <div class="create-card">
         <div>
           <div class="create-title">WATCHTOWER <span>PROTOCOL</span></div>
-          <div class="create-sub">From Blüdhaven to the Watchtower. Build your hero, survive the Origin Prologue, then play the full 33-chapter campaign in order. Every choice shapes your stats, your reputation, and which Lantern ring finds you in Coast City.</div>
+          <div class="create-sub">From Blüdhaven to the Watchtower. Build your hero, survive the Origin Prologue, then play the full 100-issue campaign in order. Every choice shapes your stats, your reputation, and which Lantern ring finds you in Coast City.</div>
         </div>
 
         <div>
@@ -1513,18 +1504,18 @@
           <div class="art-portrait" id="artPortrait" hidden></div>
           <div class="art-vfx" id="artVfx" aria-hidden="true"></div>
           <div class="art-placeholder-note" id="artNote">Art Slot: 16:9 Comic Panel</div>
-          <div class="art-tag" id="artTag">CHAPTER 1 · BLÜDHAVEN</div>
+          <div class="art-tag" id="artTag">ORIGIN PROLOGUE</div>
         </div>
         <div class="splash-meta">
-          <div class="splash-kicker" id="splashKicker">COLD OPEN · CHAPTER 1 OF 33</div>
-          <div class="splash-title" id="splashTitle">First Night Out</div>
-          <div class="splash-where" id="splashWhere">Blüdhaven</div>
+          <div class="splash-kicker" id="splashKicker">COLD OPEN · ORIGIN PROLOGUE</div>
+          <div class="splash-title" id="splashTitle">First Spark</div>
+          <div class="splash-where" id="splashWhere">Origin Prologue</div>
         </div>
       </section>
 
       <section class="scene-card">
         <div class="scene-meta">
-          <span id="sceneChapter">Chapter 1</span>
+          <span id="sceneChapter">Origin Prologue</span>
           <span id="sceneLocation">Scene 1</span>
         </div>
         <div id="sceneBody"></div>
@@ -1572,13 +1563,27 @@
   </div>
 
   <script src="data/prologues.js"></script>
-  <script src="data/ch01_05.js"></script>
-  <script src="data/ch06_10.js"></script>
-  <script src="data/ch11_15.js"></script>
-  <script src="data/ch16_20.js"></script>
-  <script src="data/ch21_24.js"></script>
-  <script src="data/ch25_29.js"></script>
-  <script src="data/ch30_33.js"></script>
+  <script src="data/ch02_06.js"></script>
+  <script src="data/ch07_11.js"></script>
+  <script src="data/ch12_16.js"></script>
+  <script src="data/ch17_21.js"></script>
+  <script src="data/ch22_26.js"></script>
+  <script src="data/ch27_31.js"></script>
+  <script src="data/ch32_36.js"></script>
+  <script src="data/ch37_41.js"></script>
+  <script src="data/ch42_46.js"></script>
+  <script src="data/ch47_51.js"></script>
+  <script src="data/ch52_56.js"></script>
+  <script src="data/ch57_61.js"></script>
+  <script src="data/ch62_66.js"></script>
+  <script src="data/ch67_71.js"></script>
+  <script src="data/ch72_76.js"></script>
+  <script src="data/ch77_81.js"></script>
+  <script src="data/ch82_86.js"></script>
+  <script src="data/ch87_91.js"></script>
+  <script src="data/ch92_96.js"></script>
+  <script src="data/ch97_100.js"></script>
+  <script src="data/flags.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,118 +1,80 @@
 #!/usr/bin/env python3
 """
-Watchtower Protocol campaign builder.
+Watchtower Protocol campaign builder (100-Issue Master Bible).
 
-Reads design-doc.txt (the "DC Universe RPG - Game Design & Character Bible" export)
-and pulls each chapter strictly by its Section number and chapter title, then emits
-structured campaign data files under data/ that the game engine loads.
+Reads design-doc.txt (the "Watchtower Protocol — 100-Issue Master Bible" export)
+and emits structured campaign data under data/ that the game engine loads:
 
-Section map (from the design bible):
-  Section 8        -> Playable Origin Prologues (hand-authored in data/prologues.js)
-  Section 45..49   -> Chapters 1..5
-  Section 17..35   -> Chapters 6..24
-  Section 36..44   -> Chapters 25..33
-  Section 4        -> Lantern Ring Selection rules (encoded in the engine)
+  data/prologues.js   -> Issue 1 origin prologues (Alien Relic / Lab Accident / Metagene)
+  data/chNN_MM.js     -> Issues 2..100, five issues per file
+  data/flags.js       -> FLAG_META (casualty / intel / secret registry for the ledger)
 
-Doc defect handled here: Chapter 24's Section 35 ends mid "Shared Scene 3" choices.
-The rest of Ch 24 (option 1 fail, options 2-3, Civilian Counter-Offer, Scene 4) was
-pasted twice at the tail of Section 36 (Ch 25) and Section 37 (Ch 26). We trim those
-two stray tails and append the fuller copy (the one at the end of Section 36) to Ch 24.
+Each "N. Playable Script: Issue K — Title (Place)" section in design-doc.txt becomes
+one chapter (Issue K). Issue 1 is split into the three playable origin prologues.
 """
 import json
 import os
 import re
-import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC_PATH = os.path.join(ROOT, "design-doc.txt")
 OUT_DIR = os.path.join(ROOT, "data")
 
-CHAPTER_SECTIONS = {
-    1: 45, 2: 46, 3: 47, 4: 48, 5: 49,
-    6: 17, 7: 18, 8: 19, 9: 20, 10: 21,
-    11: 22, 12: 23, 13: 24, 14: 25, 15: 26,
-    16: 27, 17: 28, 18: 29, 19: 30, 20: 31,
-    21: 32, 22: 33, 23: 34, 24: 35,
-    25: 36, 26: 37, 27: 38, 28: 39, 29: 40,
-    30: 41, 31: 42, 32: 43, 33: 44,
-}
-
-CHAPTER_TITLES = {
-    1: "First Night Out", 2: "Off-Brand Hardware", 3: "Arkham Breakout",
-    4: "No Man's Land", 5: "Court of Owls: Night at Wayne Manor",
-    6: "Under the Red Hood", 7: "Blüdhaven Homecoming", 8: "Broad Daylight",
-    9: "The Man vs. The Machine", 10: "Bottled", 11: "The Watchtower",
-    12: "Tower of Babel", 13: "The Fastest Man Alive", 14: "Speed Trap",
-    15: "Paradox", 16: "Ambassadors", 17: "Blood & Bronze",
-    18: "The God of War", 19: "Surface Tension", 20: "The Crown",
-    21: "The Deep", 22: "Test Pilot", 23: "In Brightest Day",
-    24: "Sector 2814", 25: "The Quiet Deck", 26: "Hostile Takeover",
-    27: "Broken Signal", 28: "Backwards & Bright", 29: "The Green",
-    30: "Order & Balance", 31: "Boom Tube", 32: "Darkseid Is",
-    33: "The Final Choice",
-}
-
 STATS = ["Impact", "Reflex", "Resilience", "Tactics", "Composure", "Clout"]
-COLORS = ["Green", "Blue", "Yellow", "Red", "Indigo", "Orange", "Violet"]
-TEMPER = ["Paragon", "Pragmatist", "Ruthless"]
 
-ARCH_KEYWORDS = {
-    "Magnetism": "Magnetism",
-    "Gravity": "Gravity / Telekinesis",
-    "Thermal": "Thermal / Heat Siphon",
-    "Density": "Density Shifting",
-    "Bio-Signal": "Bio-Signal / Neural Static",
-    "Elasticity": "Elasticity / Kinetic Rubber",
-    "Sonic": "Sonic / Resonance Pulse",
-    "Radiation": "Radiation / Spectrum Control",
+ORIGIN_MAP = {
+    "Alien Relic": ("pro_relic", "relic"),
+    "Lab Accident": ("pro_lab", "lab"),
+    "Metagene": ("pro_metagene", "metagene"),
 }
 
 SPEAKERS = [
-    # (raw prefix, slug, code)
-    ("Nightwing", "nightwing", "NW"), ("Batman", "batman", "BM"),
-    ("Alfred", "alfred", "AL"), ("Superman", "superman", "SK"),
-    ("Clark", "superman", "SK"), ("Lois", "lois", "LL"),
-    ("Jimmy", "jimmy", "JO"), ("The Flash", "flash", "FL"),
-    ("Flash", "flash", "FL"), ("Barry", "flash", "FL"),
-    ("Hal Jordan", "lantern", "HJ"), ("Green Lantern", "lantern", "HJ"),
+    ("Nightwing", "nightwing", "NW"), ("Dick", "nightwing", "NW"),
+    ("Batman", "batman", "BM"), ("Bruce", "batman", "BM"),
+    ("Alfred", "alfred", "AL"),
+    ("Superman", "superman", "SK"), ("Clark", "superman", "SK"),
+    ("Lois", "lois", "LL"), ("Jimmy", "jimmy", "JO"),
+    ("Green Lantern", "lantern", "HJ"), ("Hal Jordan", "lantern", "HJ"),
     ("Wonder Woman", "wonder", "WW"), ("Diana", "wonder", "WW"),
     ("Aquaman", "aquaman", "AC"), ("Arthur", "aquaman", "AC"),
-    ("Martian Manhunter", "jonn", "MM"), ("J'onn", "jonn", "MM"),
+    ("Martian Manhunter", "jonn", "MM"), ("J'onn", "jonn", "MM"), ("Jonn", "jonn", "MM"),
     ("Zatanna", "zatanna", "ZZ"), ("Swamp Thing", "swamp", "ST"),
-    ("Doctor Fate", "fate", "DF"), ("Darkseid", "darkseid", "DS"),
-    ("Lex Luthor", "lex", "LLX"), ("Red Hood", "redhood", "RH"),
-    ("Metallo", "metallo", "MT"), ("Brainiac", "brainiac", "BR"),
-    ("Sinestro", "sinestro", "SN"),
+    ("Doctor Fate", "fate", "DF"), ("Fate", "fate", "DF"),
+    ("Darkseid", "darkseid", "DS"),
+    ("Lex Luthor", "lex", "LLX"), ("Luthor", "lex", "LLX"),
+    ("Red Hood", "redhood", "RH"), ("Metallo", "metallo", "MT"),
+    ("Brainiac", "brainiac", "BR"), ("Sinestro", "sinestro", "SN"),
+    ("The Flash", "flash", "FL"), ("Flash", "flash", "FL"), ("Barry", "flash", "FL"),
     ("Orm", "orm", "OR"), ("Ares", "ares", "AR"),
     ("Black Manta", "manta", "BMN"), ("Captain Cold", "cold", "CC"),
     ("Gorilla Grodd", "grodd", "GG"), ("Reverse-Flash", "thawne", "RF"),
-    ("Cheetah", "cheetah", "CH"), ("Captain Mala", "mala", "CM"),
-    ("Vanguard Commander", "vanguard", "VC"), ("Ra's al Ghul", "ras", "RG"),
+    ("Cheetah", "cheetah", "CH"),
+    ("Big Barda", "barda", "BB"), ("Orion", "orion", "ON"),
+    ("Highfather", "highfather", "HF"), ("Steppenwolf", "steppenwolf", "SW"),
+    ("Amanda Waller", "waller", "AW"), ("Waller", "waller", "AW"),
+    ("Unknown Broadcast", "broadcast", "UB"), ("Granny Goodness", "granny", "GGN"),
 ]
+SPEAKER_LOOKUP = sorted(SPEAKERS, key=lambda x: -len(x[0]))
 
-USER_FLAGS_1_5 = ["clerk_critical", "secrets.ch1_hid_flicker", "ch2_boat_beacon", "dockworker_dead",
-                  "secrets.ch2_hid_core_match", "narrows_casualties", "clinic_loss", "ch4_beacon_live",
-                  "nml_casualty", "alfred_hurt"]
-USER_FLAGS_6_10 = ["ch6_traced_drop", "ch6_railyard_casualty", "ch7_contact_hurt", "ch8_relay_mapped",
-                   "ch8_hub_casualty", "ch9_power_line_spotted", "ch9_collar_mapped", "ch9_plaza_casualty",
-                   "ch10_tether_mapped", "ch10_node_spoofed", "ch10_dome_casualty"]
-USER_FLAGS_11_15 = ["ch11_echo_spotted", "ch12_ras_trace", "ch12_grid_casualty", "ch13_grid_mapped",
-                    "ch13_bridge_casualty", "ch14_relay_traced", "ch14_grodd_casualty", "ch15_rig_spotted",
-                    "ch15_depot_casualty"]
-USER_FLAGS_16_20 = ["ch16_vault_read", "ch16_collar_cracked", "ch16_museum_casualty", "ch17_beacon_spotted",
-                    "ch17_buoy_mapped", "ch17_border_casualty", "ch18_spike_spotted", "ch18_relay_cut",
-                    "ch18_temple_casualty", "ch19_ping_mapped", "ch19_divers_cut", "ch19_outpost_casualty",
-                    "ch20_council_swayed", "ch20_gate_mapped", "ch20_council_casualty"]
-USER_FLAGS_21_27 = ["ch21_vault_mapped", "ch21_trench_casualty", "ch22_probe_tracked", "ch22_airfield_casualty",
-                    "ch23_pylon_mapped", "ch23_pier_casualty", "ch24_beacon_mapped", "ch24_airspace_casualty",
-                    "ch25_vector_locked", "ch25_override_mapped", "ch25_deck_casualty", "ch26_vector_mapped",
-                    "ch26_spine_casualty", "ch27_gap_mapped", "ch27_orbit_casualty"]
-USER_FLAGS_28_33 = ["ch28_seam_mapped", "ch28_stage_casualty", "ch29_blight_spotted", "ch29_bayou_casualty",
-                    "ch30_echo_read", "ch30_loud_seal", "ch31_anchors_mapped", "ch31_ring_casualty",
-                    "ch32_omega_mapped", "ch32_ally_casualty", "ch33_backdoor_spotted"]
-USER_FLAGS = USER_FLAGS_1_5 + USER_FLAGS_6_10 + USER_FLAGS_11_15 + USER_FLAGS_16_20 + USER_FLAGS_21_27 + USER_FLAGS_28_33
+PORTRAIT_KEYS = {
+    "superman": True, "nightwing": True, "alfred": True, "lois": True, "jimmy": True,
+    "batman": True, "redhood": True, "flash": True, "aquaman": True, "wonder": True,
+    "jonn": True, "lantern": True, "zatanna": True, "swamp": True, "fate": True,
+    "lex": True, "metallo": True, "brainiac": True, "sinestro": True, "darkseid": True,
+}
 
-CHUNKS = [(1, 5), (6, 10), (11, 15), (16, 20), (21, 24), (25, 29), (30, 33)]
+TOTAL_ISSUES = 100
+FIRST_CHAPTER = 2  # Issue 1 is the playable origin prologue
+LEDGER_SCENE = "ch100_s1"
+RING_ISSUE = 49
+ENDGAME_ISSUE = 99
+EPILOGUE_ISSUE = 100
+TIER_AT = {12: 2, 26: 3, 51: 4, 66: 5}
+
+STATE_FLAGS = {
+    "origin", "ch5_vault_route", "vol1_finale_route", "ch18_ledger_route",
+    "ch29_vote", "ch44_posture", "ch85_stance", "endgame",
+}
 
 WARNINGS = []
 FX_LEFTOVERS = []
@@ -120,11 +82,6 @@ FX_LEFTOVERS = []
 
 def warn(msg):
     WARNINGS.append(msg)
-
-
-def is_sep(s):
-    t = s.strip()
-    return bool(t) and set(t) <= set("_ -")
 
 
 def norm(s):
@@ -139,11 +96,17 @@ def load_lines():
     return [norm(l) for l in raw.split("\n")]
 
 
+def is_sep(s):
+    t = s.strip()
+    return bool(t) and set(t) <= set("_-")
+
+
 # --------------------------------------------------------------------------------------
-# Effects parsing
+# FX parsing
 # --------------------------------------------------------------------------------------
 
 def parse_stat_words(s):
+    """Map a human phrase to a list of stat tokens (or ['*'])."""
     if not s:
         return ["*"]
     s2 = s.lower()
@@ -154,8 +117,8 @@ def parse_stat_words(s):
     if "power" in s2 or "archetype" in s2:
         if "POWER" not in stats:
             stats.append("POWER")
-    if "positioning" in s2 or "stealth" in s2:
-        if "Reflex" not in stats:
+    if any(w in s2 for w in ("positioning", "stealth", "evasion", "agility", "traps", "spot", "control")):
+        if not stats:
             stats.append("Reflex")
     if not stats:
         return ["*"]
@@ -166,183 +129,147 @@ def parse_stat_words(s):
     return out
 
 
-def _add_bonus(fx, scope, stats, delta):
-    lst = fx.setdefault("bonus", [])
+def _add_mod(fx, key, scope, stats, delta):
+    lst = fx.setdefault(key, [])
     item = {"scope": scope, "stats": stats, "delta": delta}
     if item not in lst:
         lst.append(item)
 
 
-def _add_dc(fx, scope, stats, delta):
-    lst = fx.setdefault("dc", [])
-    item = {"scope": scope, "stats": stats, "delta": delta}
+def _add_hp_delay(fx, scope, delta):
+    lst = fx.setdefault("hpDelay", [])
+    item = {"scope": scope, "delta": delta}
     if item not in lst:
         lst.append(item)
 
 
-def parse_fx(text, ctx="", report=True):
+def _add_surge_lock(fx, scope):
+    lst = fx.setdefault("requireSurge", [])
+    item = {"scope": scope, "stats": ["POWER", "Impact"]}
+    if item not in lst:
+        lst.append(item)
+
+
+def _signed(v):
+    return int(v.replace(" ", "").replace("−", "-"))
+
+
+def has_effect_cue(inner):
+    return bool(re.search(
+        r"([+\-]\s?\d|\bHP\b|\bDC\b|Scene\s+\d|\bflag\b|Trust|Bond|Tier|Unlock|penalt|bonus|Surge|"
+        r"Counter-Offer|Rattled|Spectrum|casualt|Sets?\b|Paragon|Pragmatist|Ruthless|Grants?\b|"
+        r"Removes?\b|starting Scene|next check|no brute|clean baseline)", inner, re.I))
+
+
+def parse_fx(text):
     """Parse mechanical effects out of a prose snippet into an fx dict."""
     fx = {}
     if not text:
         return fx
     work = norm(text)
+    # arrows / unlock notes are handled by the caller via extract_target
+    work = re.sub(r"\s*→\s*[^,;)]*", " ", work)
 
-    def setk(k, v):
-        fx[k] = v
-
-    def sub(pattern, handler, flags=re.I):
+    def take(pattern, handler, flags=re.I):
         nonlocal work
 
         def repl(m):
             try:
                 handler(m)
             except Exception as e:  # pragma: no cover - defensive
-                warn(f"fx handler error [{ctx}] {pattern}: {e}")
+                warn(f"fx handler error {pattern}: {e}")
             return " "
 
         work, n = re.subn(pattern, repl, work, flags=flags)
         return n
 
     # --- movement / penalty clearing ------------------------------------------------
-    sub(r"Removes?\s+any\s+Scene\s*3B\s+(?:opening\s+|positioning\s+)?penalty", lambda m: setk("clearB3", True))
-    # The doc never defines a separate "first-strike bonus"; Scene 3B's +1 DC opening penalty is Jason's only edge there.
-    sub(r"Removes?\s+Jason'?s\s+first-strike\s+bonus\s+in\s+Scene\s*3B?", lambda m: setk("clearB3", True))
+    take(r"Removes?\s+(?:any\s+)?Scene\s*\d+B\s+(?:opening\s+)?penalty", lambda m: fx.__setitem__("clearB2", True))
+    take(r"Grants?\s*\+?\s?1\s+on\s+(?:your\s+)?follow-up(?:\s+roll)?", lambda m: _add_mod(fx, "bonus", "next", ["*"], 1))
 
-    # --- bonuses / penalties tied to future scenes ---------------------------------
+    # --- HP delayed / immediate -----------------------------------------------------
+    take(r"-\s?(\d+)\s+HP\s+(?:starting|entering)\s+Scene\s+(\d+)[AB]?",
+         lambda m: _add_hp_delay(fx, "S" + m.group(2), -int(m.group(1))))
+    take(r"-\s?(\d+)\s+HP\s+entering\s+(?:the\s+)?finale", lambda m: _add_hp_delay(fx, "S2", -int(m.group(1))))
+
+    # --- surge locks ----------------------------------------------------------------
+    take(r"(?:can'?t|no)\s+[^.;()]*?\bScene\s+(\d+)[AB]?\s+without\s+(?:a\s+)?Surge",
+         lambda m: _add_surge_lock(fx, "S" + m.group(1)))
+
+    # --- grants / bonuses -----------------------------------------------------------
     def h_grant_next(m):
-        _add_bonus(fx, "next", ["*"], int(m.group(1)))
+        _add_mod(fx, "bonus", "next", parse_stat_words(m.group(2)), int(m.group(1)))
 
-    sub(r"(?:Grants?|Gives?)\s*\+(\d+)\s+on\s+your\s+(?:follow-up\s+roll|next\s+check)", h_grant_next)
+    take(r"Grants?\s*\+?\s?(\d+)\s+on\s+your\s+next\s+([A-Za-z]+)\s+check", h_grant_next)
+    take(r"Grants?\s*\+?\s?(\d+)\s+on\s+your\s+next\s+(?:check|roll)", lambda m: _add_mod(fx, "bonus", "next", ["*"], int(m.group(1))))
+    take(r"Grants?\s*\+?\s?(\d+)\s+on\s+your\s+(?:opening\s+)?Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?\s+(?:checks?|roll|opener|escape roll|exit roll)",
+         lambda m: _add_mod(fx, "bonus", "S" + m.group(2), parse_stat_words(m.group(3)), int(m.group(1))))
+    take(r"Grants?\s*\+?\s?(\d+)\s+on\s+(?:your\s+)?Scene\s+(\d+)\b",
+         lambda m: _add_mod(fx, "bonus", "S" + m.group(2), ["*"], int(m.group(1))))
 
-    def h_grant_next_stat(m):
-        _add_bonus(fx, "next", parse_stat_words(m.group(2)), int(m.group(1)))
+    # --- DC penalties (long + short forms) -------------------------------------------
+    take(r"\+\s?(\d+)\s*DC\s+on\s+(?:your\s+)?(?:first\s+|opening\s+)?Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?\s+(?:checks?|actions?|rolls?|override|opener)s?",
+         lambda m: _add_mod(fx, "dc", "S" + m.group(2), parse_stat_words(m.group(3)), int(m.group(1))))
+    take(r"\+\s?(\d+)\s*DC\s+Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?(?=[,.;)]|$)",
+         lambda m: _add_mod(fx, "dc", "S" + m.group(2), parse_stat_words(m.group(3)), int(m.group(1))))
+    take(r"\+\s?(\d+)\s*DC\s+(?:to|in|on)\s+([^.;()]*?)\bScene\s+(\d+)[AB]?",
+         lambda m: _add_mod(fx, "dc", "S" + m.group(3), parse_stat_words(m.group(2)), int(m.group(1))))
+    take(r"\+\s?(\d+)\s*DC\s+in\s+Scene\s+(\d+)[AB]?",
+         lambda m: _add_mod(fx, "dc", "S" + m.group(2), ["*"], int(m.group(1))))
 
-    sub(r"Grants?\s*\+(\d+)\s+on\s+your\s+next\s+([A-Za-z]+)\s+check", h_grant_next_stat)
-
-    def h_grant_scene(m):
-        _add_bonus(fx, "S" + m.group(2), parse_stat_words(m.group(3)), int(m.group(1)))
-
-    sub(r"Grants?\s*\+(\d+)(?:\s+bonus)?\s+on\s+(?:your\s+)?(?:opening\s+)?Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?\s+(?:checks?|roll|opener)\b", h_grant_scene)
-    sub(r"Grants?\s*\+(\d+)\s+on\s+Scene\s+(\d+)[AB]?\s+opening\s+(?:roll|check)\b", lambda m: _add_bonus(fx, "S" + m.group(2), ["*"], int(m.group(1))))
-
-    def h_scene_bonus_pos(m):
-        _add_bonus(fx, "S" + m.group(2), parse_stat_words(m.group(3)), int(m.group(1)))
-
-    sub(r"(?<![A-Za-z])\+\s?(\d+)\s*(?:bonus\s+)?on\s+(?:your\s+)?(?:opening\s+)?Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?\s+(?:checks?|roll|opener)\b", h_scene_bonus_pos)
-    sub(r"(?<![A-Za-z])\+\s?(\d+)\s*(?:bonus\s+)?on\s+Scene\s+(\d+)[AB]?\s+opening\s+(?:roll|check)\b", lambda m: _add_bonus(fx, "S" + m.group(2), ["*"], int(m.group(1))))
-
-    def h_scene_malus(m):
-        _add_bonus(fx, "S" + m.group(2), parse_stat_words(m.group(3)), -int(m.group(1)))
-
-    sub(r"-\s?(\d+)\s+on\s+(?:your\s+)?Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?\s+checks?\b", h_scene_malus)
-
-    def h_next_stat(m):
-        _add_bonus(fx, "next", parse_stat_words(m.group(2)), -int(m.group(1)))
-
-    sub(r"-\s?(\d+)\s+on\s+your\s+next\s+([A-Za-z]+)\s+check\b", h_next_stat)
-    sub(r"(?:Rattled:\s*)?-\s?(\d+)\s+next\s+check\b", lambda m: _add_bonus(fx, "next", ["*"], -int(m.group(1))))
-    sub(r"-\s?(\d+)\s+on\s+your\s+next\s+check\b", lambda m: _add_bonus(fx, "next", ["*"], -int(m.group(1))))
-
-    def h_dc_scene(m):
-        _add_dc(fx, "S" + m.group(2), parse_stat_words(m.group(3)), int(m.group(1)))
-
-    sub(r"\+\s?(\d+)\s*DC\s+on\s+(?:your\s+)?Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?\s+(?:checks?|overrides?)\b", h_dc_scene)
-
-    def h_dc_to(m):
-        _add_dc(fx, "S" + m.group(3), parse_stat_words(m.group(2)), int(m.group(1)))
-
-    sub(r"\+\s?(\d+)\s*DC\s+(?:to|in|on)\s+([^.;()]*?)\bScene\s+(\d+)[AB]?", h_dc_to)
-    sub(r"\+\s?(\d+)\s*DC\s+in\s+Scene\s+(\d+)[AB]?", lambda m: _add_dc(fx, "S" + m.group(2), ["*"], int(m.group(1))))
-
-    def h_hp_delay(m):
-        lst = fx.setdefault("hpDelay", [])
-        item = {"scope": "S" + m.group(2), "delta": -int(m.group(1))}
-        if item not in lst:
-            lst.append(item)
-
-    sub(r"-\s?(\d+)\s+HP\s+(?:starting|entering)\s+Scene\s+(\d+)[AB]?", h_hp_delay)
-
-    def h_hp_finale(m):
-        lst = fx.setdefault("hpDelay", [])
-        item = {"scope": "S2", "delta": -int(m.group(1))}
-        if item not in lst:
-            lst.append(item)
-
-    sub(r"-\s?(\d+)\s+HP\s+entering\s+(?:the\s+)?finale\b", h_hp_finale)
-
-    def h_surge_lock(m):
-        lst = fx.setdefault("requireSurge", [])
-        item = {"scope": "S" + m.group(1), "stats": ["POWER", "Impact"]}
-        if item not in lst:
-            lst.append(item)
-
-    sub(r"can'?t\s+[^.;()]*?\bScene\s+(\d+)[AB]?\s+without\s+a\s+Surge", h_surge_lock)
-
-    sub(r"Grants?\s*\+(\d+)\s+on\s+your\s+opener\b", lambda m: _add_bonus(fx, "next", ["*"], int(m.group(1))))
-    sub(r"Removes?\s+your\s+-\d+\s+flaw\s+penalty\s+for\s+Scene\s+(\d+)[AB]?", lambda m: fx.__setitem__("clearFlaw", "S" + m.group(1)))
-    sub(r"(?<![A-Za-z])\+\s?(\d+)\s*(?:bonus\s+)?on\s+(?:your\s+)?(?:opening\s+)?Scene\s+(\d+)[AB]?\s*(?=[,;.)]|$)", lambda m: _add_bonus(fx, "S" + m.group(2), ["*"], int(m.group(1))))
-    sub(r"-\s?(\d+)\s+on\s+([A-Za-z][A-Za-z/ -]*?)\s+checks?\s+in\s+Scene\s+(\d+)[AB]?", lambda m: _add_bonus(fx, "S" + m.group(3), parse_stat_words(m.group(2)), -int(m.group(1))))
-    sub(r"\+\s?(\d+)\s*DC\s+to\s+([^.;()]+?)(?=[.;)]|$)", lambda m: _add_dc(fx, "next", parse_stat_words(m.group(2)), int(m.group(1))))
-
-    # --- ring ------------------------------------------------------------------------
-    sub(r"\+\s?(\d+)\s+to\s+your\s+locked\s+Spectrum\s+aspect", lambda m: setk("ringBoost", int(m.group(1))))
+    # --- short scene maluses: "-1 Scene 2", "-1 Scene 2 Clout", "-1 Scene 2 evasion" --
+    take(r"(?<![\w])(?:-\s?(\d+))\s+(?:on\s+)?Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?\s+checks?",
+         lambda m: _add_mod(fx, "bonus", "S" + m.group(2), parse_stat_words(m.group(3)), -int(m.group(1))))
+    take(r"(?<![\w])-\s?(\d+)\s+Scene\s+(\d+)[AB]?(?:\s+([A-Za-z][A-Za-z/ -]*?))?(?=[,.;)]|$)",
+         lambda m: _add_mod(fx, "bonus", "S" + m.group(2), parse_stat_words(m.group(3)), -int(m.group(1))))
+    take(r"(?<![\w])-\s?(\d+)\s+on\s+your\s+next\s+([A-Za-z]+)\s+check",
+         lambda m: _add_mod(fx, "bonus", "next", parse_stat_words(m.group(2)), -int(m.group(1))))
+    take(r"(?<![\w])-\s?(\d+)\s+next\s+([A-Za-z]+)\b",
+         lambda m: _add_mod(fx, "bonus", "next", parse_stat_words(m.group(2)), -int(m.group(1))))
+    take(r"(?:Rattled:\s*)?-\s?(\d+)\s+next\s+check\b",
+         lambda m: _add_mod(fx, "bonus", "next", ["*"], -int(m.group(1))))
 
     # --- basic meters ----------------------------------------------------------------
-    def signed(v):
-        return int(v.replace(" ", ""))
-
     def h_trust(m):
-        fx["trust"] = fx.get("trust", 0) + signed(m.group(1))
+        fx["trust"] = fx.get("trust", 0) + _signed(m.group(1))
 
     def h_bond(m):
-        fx["bond"] = fx.get("bond", 0) + signed(m.group(1))
+        fx["bond"] = fx.get("bond", 0) + _signed(m.group(1))
 
     for pat in [r"([+-]\s?\d+)\s*%?\s*League Trust", r"League Trust\s*([+-]\s?\d+)\s*%?"]:
-        sub(pat, h_trust)
+        take(pat, h_trust)
     for pat in [r"([+-]\s?\d+)\s*%?\s*Nightwing's Bond", r"Nightwing's Bond\s*([+-]\s?\d+)\s*%?"]:
-        sub(pat, h_bond)
-    sub(r"([+-]\s?\d+)\s*HP\b", lambda m: fx.__setitem__("hp", fx.get("hp", 0) + signed(m.group(1))))
-    sub(r"([+-]\s?\d+)\s*%?\s*(Green|Blue|Yellow|Red|Indigo|Orange|Violet)\b(?!\s*lane)",
-        lambda m: fx.setdefault("lantern", {}).__setitem__(m.group(2), fx.get("lantern", {}).get(m.group(2), 0) + signed(m.group(1))))
-    sub(r"([+-]\s?\d+)\s*(Paragon|Pragmatist|Ruthless)\b",
-        lambda m: fx.setdefault("temper", {}).__setitem__(m.group(2), fx.get("temper", {}).get(m.group(2), 0) + signed(m.group(1))))
-    sub(r"\b(Paragon|Pragmatist|Ruthless)\s+shift\b",
-        lambda m: fx.setdefault("temper", {}).__setitem__(m.group(1), fx.get("temper", {}).get(m.group(1), 0) + 1))
-    sub(r"[Uu]nlock(?:s|ed)?\s+Tier\s*(\d+)", lambda m: fx.__setitem__("tier", int(m.group(1))))
+        take(pat, h_bond)
+    take(r"([+-]\s?\d+)\s*HP\b", lambda m: fx.__setitem__("hp", fx.get("hp", 0) + _signed(m.group(1))))
+    take(r"([+-]\s?\d+)\s*%?\s*(Green|Blue|Yellow|Red|Indigo|Orange|Violet)\b(?!\s*lane)",
+         lambda m: fx.setdefault("lantern", {}).__setitem__(m.group(2), fx.get("lantern", {}).get(m.group(2), 0) + _signed(m.group(1))))
+    take(r"([+-]\s?\d+)\s*(Paragon|Pragmatist|Ruthless)\b",
+         lambda m: fx.setdefault("temper", {}).__setitem__(m.group(2), fx.get("temper", {}).get(m.group(2), 0) + _signed(m.group(1))))
+    take(r"Unlocks?\s+Tier\s*(\d+)", lambda m: fx.__setitem__("tier", int(m.group(1))))
 
+    # --- flags / secrets -------------------------------------------------------------
     def h_flag(m):
-        name = m.group(1)
+        name, val = m.group(1), m.group(2)
+        if val == "true":
+            value = True
+        elif val == "false":
+            value = False
+        elif val.startswith('"'):
+            value = val.strip('"')
+        else:
+            value = val
         if name.startswith("secrets."):
             fx.setdefault("secrets", {})[name.split(".", 1)[1]] = True
         else:
-            fx.setdefault("flags", {})[name] = True
+            fx.setdefault("flags", {})[name] = value
 
-    sub(r"\b([A-Za-z][A-Za-z0-9_.]*(?:\.[A-Za-z0-9_]+)?)\s*=\s*true\b", h_flag)
+    take(r"\b([A-Za-z][A-Za-z0-9_.]*)\s*=\s*(true|false|\"[^\"]*\"|[a-z]+)(?![\w\"])", h_flag)
 
     # --- leftover diagnostic ---------------------------------------------------------
     left = re.sub(r"\s+", " ", work).strip(" ,;.—-()\"'")
-    if report and left and re.search(r"(\+\d|-\d|DC\b|\bHP\b|check|Surge|flag|Trust|Bond|Tier|penalt|bonus|Paragon|Pragmatist|Ruthless|Spectrum|unlocks?)", left, re.I):
-        benign = left
-        benign = re.sub(r"^(?:→\s*)?unlocks?\b.*$", "", benign, flags=re.I)
-        benign = re.sub(r"\b(?:intel\s+flag|flag|sets?|logs?|grants?|and\s+grants?|zero\s+HP\s+lost|zero\s+casualties|HP\s+lost|DC)\b", "", benign, flags=re.I)
-        benign = re.sub(r"[\s,;:.—\-()/\d+]+", "", benign)
-        if len(benign) > 1:
-            FX_LEFTOVERS.append(f"[{ctx}] {left[:220]}")
+    if left and re.search(r"(\+\s?\d|-\s?\d|\bDC\b|\bHP\b|Trust|Bond|Tier|Paragon|Pragmatist|Ruthless|Counter-Offer|\bSurge\b)", left, re.I):
+        FX_LEFTOVERS.append(left[:200])
     return fx
-
-
-def fx_report_paren(text, ctx):
-    """Report unparsed mechanics inside a trailing parenthetical (diagnostic only)."""
-    tp = trailing_paren(text)
-    if not tp:
-        return
-    inner = tp[2]
-    if _has_effect_cue(inner):
-        parse_fx(inner, ctx + " fx", True)
-
-
-def _has_effect_cue(inner):
-    return bool(re.search(r"([+\-]\d|\bHP\b|\bDC\b|Scene\s+\d|flag|Trust|Bond|Tier|Unlock|penalt|bonus|Surge|Counter-Offer|Rattled|Spectrum|zero casualt|Sets?\b|Paragon|Pragmatist|Ruthless|Leader|starts? with)", inner, re.I))
 
 
 def trailing_paren(text):
@@ -361,35 +288,124 @@ def trailing_paren(text):
     return None
 
 
-def strip_mech(text):
-    """Remove trailing mechanical parentheticals from display text."""
+ARROW_RE = re.compile(r"\s*→\s*(?:[A-Za-z]+\s*:\s*)?(?:unlocks?\s+)?Scene\s+(\d+[AB]?)")
+
+
+def extract_target(text):
+    """Return the Scene number token referenced after an arrow (e.g. '2A'), if any."""
+    if not text:
+        return None
+    m = ARROW_RE.search(text)
+    return m.group(1) if m else None
+
+
+def remove_arrow(text):
+    if not text:
+        return text
+    return re.sub(r"\s*→\s*[^.;]*\.?", "", text).strip()
+
+
+def trailing_paren_flex(text):
+    """Like trailing_paren, but tolerates one trailing period after the paren."""
     t = text.rstrip()
+    if t.endswith("."):
+        tp = trailing_paren(t[:-1].rstrip())
+        if tp:
+            return tp[0], tp[1], tp[2], True
+        return None
+    tp = trailing_paren(t)
+    if tp:
+        return tp[0], tp[1], tp[2], False
+    return None
+
+
+MECH_SEG_RE = re.compile(
+    r"^(?:sets?\s+[A-Za-z_][\w.]*\s*=\s*(?:true|false|\"[^\"]*\"|[a-z]+)|unlocks?\b[^,]*|"
+    r"[+-]\s?\d+\s*%?\s*(?:Green|Blue|Yellow|Red|Indigo|Orange|Violet|League Trust|Nightwing's Bond|"
+    r"Paragon|Pragmatist|Ruthless|HP)\b|"
+    r"(?:Triggers?|triggers?)\s+[A-Za-z ]*Counter-Offer(?:\s+below)?\.?|"
+    r"Rattled:\s*-\s?\d+\s+next\s+check|no brute[- ]force\b.*|"
+    r"[+-]\s?\d+\s+Scene\s+\d+.*|[+-]\s?\d+\s+on\s+.*)\.?$", re.I)
+
+
+def strip_mech(text):
+    """Remove mechanical parentheticals, bare effect lists and arrow fragments from display text."""
+    if not text:
+        return ""
+    t = text.strip()
     changed = True
     while changed:
         changed = False
-        tp = trailing_paren(t)
-        if not tp:
+        tp = trailing_paren_flex(t)
+        if tp:
+            l, r, inner, had_period = tp
+            if has_effect_cue(inner) or re.search(r"\b(sets?|Sets?)\s+[A-Za-z_.]+\s*=", inner):
+                t = t[:l].rstrip(" ,;—-")
+                if had_period and re.search(r"[A-Za-z]\s*$", t) and not re.search(r"[.!?\"']\s*$", t):
+                    t += "."
+                changed = True
+    t = re.sub(r"\s*→\s*.*$", "", t)
+    t = re.sub(r"\s*\(?\s*[Tt]riggers?\s+[A-Za-z ]*Counter-Offer(?:\s+below)?\.?\s*\)?", "", t)
+    t = re.sub(r"\s*,?\s*Rattled:\s*-\s?\d+\s+next\s+check", "", t, flags=re.I)
+    # pop trailing bare mechanical clauses separated by commas
+    while True:
+        s = t.rstrip()
+        period = s.endswith(".")
+        body = s[:-1].rstrip() if period else s
+        idx = body.rfind(", ")
+        if idx < 0:
             break
-        l, r, inner = tp
-        fx = parse_fx(inner, "_strip")
-        if _has_effect_cue(inner) or (fx and not re.search(r"[A-Za-z]{4,}\s+[a-z]{3,}\s+[a-z]{3,}", inner)):
-            t = t[:l].rstrip(" ,;—-")
-            changed = True
-    # Remove stray "→ unlocks Scene 3A: Name" fragments
-    t = re.sub(r"\s*→\s*unlocks?\s*Scene\s+\d+[AB]?[^.)]*", "", t, flags=re.I)
-    t = re.sub(r"\s*\(?\s*Triggers?\s+[A-Za-z ]*Counter-Offer below\.?\s*\)?", "", t, flags=re.I)
-    t = t.strip(" ,;—-")
-    if t and not re.search(r"[.!?\"']$", t) and re.search(r"[A-Za-z]", t):
-        # keep punctuation natural when we stripped a trailing paren
-        if re.search(r"\.\s*$", text):
-            t += "."
+        seg = body[idx + 2:].strip()
+        if MECH_SEG_RE.match(seg):
+            t = body[:idx].rstrip(" ,;—-") + ("." if period and re.search(r"[A-Za-z]$", body[:idx].rstrip()) and not re.search(r"[.!?\"']$", body[:idx].rstrip()) else "")
+            continue
+        break
+    t = re.sub(r"\s+([.,;])", r"\1", t)
+    t = t.lstrip(" ,;—").rstrip(" ,;—-")
+    if not t:
+        return ""
+    if re.match(r"^(?:sets?\s+[A-Za-z_][\w.]*\s*=|unlocks?\b|[+-]\s?\d+\s*%?\s*(?:Green|Blue|Yellow|Red|Indigo|Orange|Violet|League Trust|Nightwing's Bond|Paragon|Pragmatist|Ruthless|HP)\b)", t, re.I):
+        return ""
+    if not re.search(r"[.!?\"')]$", t) and re.search(r"[A-Za-z]", t) and re.search(r"[.!?]\s*\)?\s*$", text):
+        t += "."
     return t
 
 
+def fix_case(text):
+    t = (text or "").strip()
+    if t and t[0].islower():
+        t = t[0].upper() + t[1:]
+    return t
+
+
+ARCH_TOKENS = [
+    ("Radiation / Spectrum Control", "Radiation / Spectrum Control"),
+    ("Bio-Signal / Neural Static", "Bio-Signal / Neural Static"),
+    ("Gravity / Telekinesis", "Gravity / Telekinesis"),
+    ("Density Shifting", "Density Shifting"),
+    ("Thermal / Heat Siphon", "Thermal / Heat Siphon"),
+    ("Elasticity / Kinetic Rubber", "Elasticity / Kinetic Rubber"),
+    ("Sonic / Resonance Pulse", "Sonic / Resonance Pulse"),
+    ("Magnetism", "Magnetism"),
+    ("Radiation", "Radiation / Spectrum Control"),
+    ("Gravity", "Gravity / Telekinesis"),
+    ("Density", "Density Shifting"),
+    ("Bio-Signal", "Bio-Signal / Neural Static"),
+    ("Thermal", "Thermal / Heat Siphon"),
+    ("Elasticity", "Elasticity / Kinetic Rubber"),
+    ("Sonic", "Sonic / Resonance Pulse"),
+]
+ARCH_ALT = "|".join(re.escape(t[0]) for t in ARCH_TOKENS)
+ARCH_MAP = {t[0]: t[1] for t in ARCH_TOKENS}
+ARCH_RE = re.compile(r"(?:^|;\s*)(" + ARCH_ALT + r")(?:\s*:)?\s+")
+ARCH_LINE_RE = re.compile(r"^(" + ARCH_ALT + r")\s*:\s*(.*)$")
+
+
 def split_arch(text):
-    """Split 'Magnetism ...; Gravity ...; ...; Radiation ...' into per-archetype clauses."""
-    pattern = re.compile(r"(?:^|;\s*)(Magnetism|Gravity|Thermal|Density|Bio-Signal|Elasticity|Sonic|Radiation)\s+")
-    matches = list(pattern.finditer(text))
+    """Split an inline 'Magnetism ...; Radiation ...; ...' list (full or short names)."""
+    if not text:
+        return None, text
+    matches = list(ARCH_RE.finditer(text))
     if len(matches) < 5:
         return None, text
     arch = {}
@@ -397,30 +413,38 @@ def split_arch(text):
         start = m.end()
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
         clause = text[start:end].strip().rstrip(";").strip()
-        arch[ARCH_KEYWORDS[m.group(1)]] = clause
+        clause = remove_arrow(clause)
+        clause = re.sub(r"\s+", " ", clause).strip(" .")
+        if clause:
+            arch[ARCH_MAP[m.group(1)]] = clause
     prefix = text[:matches[0].start()].strip(" ;—")
-    return arch, prefix
+    return arch, remove_arrow(prefix)
 
 
-def parse_outcome(text, ctx=""):
-    """Parse one Success/Fail/Outcome line -> {text, fx, arch, unlock}."""
-    text = text.strip()
-    unlock = None
-    m = re.search(r"→\s*unlocks?\s*Scene\s+(\d+[AB]?)", text, re.I)
-    if m:
-        unlock = m.group(1)
-    fx = parse_fx(text, ctx, report=False)
-    fx_report_paren(text, ctx)
-    display = strip_mech(text)
-    arch, prefix = split_arch(display)
-    if arch:
-        display = prefix
-    out = {"text": display, "fx": fx}
-    if arch:
-        out["arch"] = arch
-    if unlock:
-        out["unlock"] = unlock
-    return out
+def split_top_dash(raw):
+    depth = 0
+    for i in range(len(raw) - 2):
+        c = raw[i]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and raw[i:i + 3] == " — ":
+            return raw[:i].strip(), raw[i + 3:].strip()
+    return raw.strip(), ""
+
+
+def split_top_comma_or(raw):
+    depth = 0
+    for i in range(len(raw) - 3):
+        c = raw[i]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and raw[i:i + 4].lower() == ", or":
+            return raw[:i].strip(), raw[i + 4:].strip()
+    return raw.strip(), ""
 
 
 def parse_check(paren):
@@ -436,36 +460,34 @@ def parse_check(paren):
         if "POWER" not in stats:
             stats.append("POWER")
     if not stats:
-        return None
+        stats = ["*"]
     return {"stats": stats, "dc": dc}
 
 
 # --------------------------------------------------------------------------------------
-# Blocks / flaw / conditions / dialogue
+# Speakers / conditions
 # --------------------------------------------------------------------------------------
 
-def parse_condition(raw):
-    raw = raw.strip()
-    m = re.match(r"^Origin\s*=\s*(Alien Relic|Lab Accident|Metagene)$", raw)
-    if m:
-        return {"origin": m.group(1)}
-    m = re.match(r"^Ch\s*(\d+)\s+([a-z0-9_]+)\s*=\s*true$", raw)
-    if m:
-        return {"flag": m.group(2)}
-    secs = re.findall(r"secrets\.([a-z0-9_]+)", raw)
-    if secs:
-        if len(secs) == 1:
-            return {"secret": secs[0]}
-        return {"anySecrets": secs}
-    m = re.search(r"any prior casualty flag is true\s*\(([^)]+)\)", raw)
-    if m:
-        flags = [re.sub(r"^(?:or\s+)", "", x.strip(), flags=re.I) for x in m.group(1).split(",") if x.strip() and x.strip().lower() != "or"]
-        flags = [f for f in flags if f]
-        return {"anyFlags": flags}
-    m = re.search(r"([a-z][a-z0-9_]+)\s*=\s*true", raw)
-    if m:
-        return {"flag": m.group(1)}
-    return {"raw": raw}
+def speaker_info(name):
+    base = re.sub(r"\s*\([^)]*\)\s*$", "", name).strip()
+    for prefix, slug, code in SPEAKER_LOOKUP:
+        if base.lower() == prefix.lower() or base.lower().startswith(prefix.lower() + " "):
+            return slug, code, base
+    return None
+
+
+def speaker_lookup_line(s):
+    """If s is a dialogue line 'Speaker (suffix): rest', return (name, slug, code, rest)."""
+    m = re.match(r"^([A-Z][A-Za-z' .’\-]{1,34}?)(\s*\([^)]*\))?:\s*(.+)$", s)
+    if not m:
+        return None
+    base = m.group(1).strip()
+    info = speaker_info(base)
+    if not info:
+        return None
+    slug, code, _ = info
+    name = base + (m.group(2) or "")
+    return name, slug, code, m.group(3).strip()
 
 
 def split_dir(rest):
@@ -478,205 +500,22 @@ def split_dir(rest):
             elif c == ")":
                 depth -= 1
                 if depth == 0:
-                    return rest[1:i].strip(), rest[i + 1:].strip()
+                    after = rest[i + 1:].strip()
+                    if after[:1] in ('"', "'", "“"):
+                        return rest[1:i].strip(), after
+                    return "", rest
     return "", rest
 
 
-REJECT_NAMES = re.compile(r"^(Success|Fail|Outcome|If |Spend|Let |Action|Epilogue|Ending|Final|Post-Credits|Table-Talk|Choice|Requirement)", re.I)
-
-
-def speaker_info(name):
-    base = re.sub(r"\s*\([^)]*\)\s*$", "", name).strip()
-    for prefix, slug, code in SPEAKERS:
-        if base.lower().startswith(prefix.lower()):
-            return slug, code, base
-    # generic fallback
-    code = "".join(w[0] for w in base.split()[:3]).upper() or "??"
-    slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-") or "narrator"
-    return slug, code[:3], base
-
-
-# Portrait mood for dialogue lines, keyed by speaker slug and the line's stage direction.
-# Moods map to art/portraits/<slug>_<mood>.jpg (calm = normal). A speaker in this
-# table with no matching direction falls back to calm and logs a warning.
-PORTRAIT_MOODS = {
-    "superman": {
-        "voice low, completely flat": "intense",
-        "crushes the drone's weapon pod surgically with one hand, then looks back over his shoulder—warmth returning": "calm",
-        "easy, half-smiling at Lois": "calm",
-        "handing you a chilled bottle of water, easy warmth": "calm",
-        "smile fading, voice quiet": "intense",
-        "standing calmly beside you in his suit, voice low and steady": "calm",
-        "voice strained, flat": "battleworn",
-        "voice quiet, steady warmth": "battleworn",
-        "already hovering ten feet off the plaza marble, cape flat in the dead air, eyes locked on the upper dome": "intense",
-        "quiet warmth, resting a hand briefly on your shoulder": "calm",
-        "stepping beside you, hand tense on the doorframe": "intense",
-        "voice low and steady over open comms, hovering ahead of the ring formation": "intense",
-        "voice low, completely steady over the open League band": "intense",
-        "quiet, genuine smile": "calm",
-    },
-    "nightwing": {
-        "": "calm",
-        "easy, conversational, zero lecture energy": "calm",
-        "crouching beside you on the wet awning": "calm",
-        "snapping a photo for Bruce": "calm",
-        "crouching by the crew lead, checking a pulse he already knows isn't there, voice tight": "intense",
-        "dropping quietly beside you on the awning": "calm",
-        "quiet, not making it tragic—just honest": "calm",
-        "stepping forward half a pace from the bridge hatch, easy warmth holding steady": "calm",
-        "easy grin from the doorway": "calm",
-        "catches your eye—quiet understanding": "calm",
-        "voice tight, heartbroken—one last beat before he steps into formation": "battleworn",
-    },
-    "alfred": {
-        "": "calm",
-        "quick and sharp, all courtesy set aside": "intense",
-        "tie askew, a smudge of dust on his cheek, voice dry": "battleworn",
-    },
-    "lois": {
-        "doesn't slow down": "intense",
-        "clipped, doesn't blink": "calm",
-        "already pulling a stunned security guard clear of the broken glass": "battleworn",
-        "sprinting back out of the revolving doors with two portable analog radios": "intense",
-    },
-    "jimmy": {
-        "lowering his camera with a grin, wiping dust off the lens": "calm",
-        "low behind a concrete bollard, camera up and steady anyway": "battleworn",
-        "tugging a spare lens strap tight over his wrist": "intense",
-    },
-    "batman": {
-        "": "calm",
-        "checks the zip-tied broker, checks Dick, then looks briefly at you without raising his voice": "calm",
-        "flat, no fluff": "calm",
-        "quiet, doesn't blink": "intense",
-        "staring at the empty rack, voice flat and ice-cold": "intense",
-        "doesn't look up, voice flat": "intense",
-        "flat, already stepping toward the console": "calm",
-        "over comms, clipped": "intense",
-        "flat, clipped from the bridge console": "calm",
-        "over comms, urgent and clipped": "intense",
-        "quiet, flat, no hand near his belt": "battleworn",
-        "closes your old matte-black contingency folder once and slides it into the vault slot—no speech, just respect": "calm",
-        "flat, ice-cold": "intense",
-    },
-    "redhood": {
-        "": "intense",
-        "tapping the wet parapet with a gloved knuckle": "calm",
-        "helmet cracked, lens sparking, voice raw, from the smoke": "battleworn",
-    },
-    "flash": {
-        "": "calm",
-        "stops right beside you with a paper cup of coffee he definitely didn't have two seconds ago": "calm",
-        "easy grin, visor-free energy, already scanning the rooftops": "calm",
-        "quiet, genuine—all the tension gone from his shoulders": "calm",
-        "quietly, humor fading for a beat": "intense",
-        "jaw tight, dropping low into a defensive stance": "intense",
-        "voice flat, eyes wide": "battleworn",
-    },
-    "aquaman": {
-        "leaning his trident carefully against the bulkhead with a dull thud, blunt": "calm",
-        "flat": "calm",
-        "lifts his trident off the bulkhead with a dull thud": "intense",
-        "doesn't turn around right away, blunt": "calm",
-        "drives the trident tip into the steel grating, steady": "intense",
-        "flat, practical, zero drama": "calm",
-        "flat, cutting straight through": "intense",
-        "flat, already moving toward the floodgate console": "calm",
-        "turning calmly toward the deep-sea descent hatch": "calm",
-        "low, clipped over the suit comm": "intense",
-        "raises the trident, eyes darting from the vault door to the swarm": "intense",
-        "blunt, weary, completely serious": "battleworn",
-        "nods once, blunt respect": "calm",
-    },
-    "wonder": {
-        "nods once, direct and warm without stiffness": "calm",
-        "steady, no contractions": "calm",
-        "stands smoothly, voice calm and direct": "calm",
-        "raises her shield an inch, calm and immovable": "calm",
-        "eyes narrowing slightly, voice quiet and firm": "calm",
-        "steps onto the shingle, voice calm and immovable": "calm",
-        "eyes narrow, flat": "intense",
-        "voice dropping flat and low, hand settling firmly on her sword hilt": "intense",
-        "steps forward beside you, shield low but steady, no contractions": "intense",
-        "calm, direct—no contractions on the boundary, real warmth underneath": "battleworn",
-    },
-    "jonn": {
-        "hands clasped quietly behind his back, unhurried": "calm",
-        "soft, steady": "calm",
-        "calm, low, deliberate": "intense",
-        "calm, deliberate, unhurried": "calm",
-        "voice calm beside you inside the quiet": "battleworn",
-        "quiet, steady": "intense",
-    },
-    "lantern": {
-        "spinning a tiny green construct wrench once around his knuckles, easy grin": "calm",
-        "dry, sharp edge peeking through": "calm",
-        "arms crossed, flat": "intense",
-        "dry, conversational, doesn't drop the grin right away": "calm",
-        "gritting his teeth, effortless dry humor holding thin": "intense",
-        "dry edge gone, dead serious": "intense",
-        "dry edge gone, jaw tight, scanning the harbor": "intense",
-        "pushes up on one elbow, breathing hard, grim half-grin": "battleworn",
-        "quiet, genuine—all the dry edge softened into test-pilot respect": "battleworn",
-        "breath steady again, dry test-pilot grin creeping back over the comm": "battleworn",
-        "emerald aura flaring bright as his ring climbs back toward full charge": "intense",
-        "easy, genuine—the old grudge completely gone": "calm",
-        "emerald aura flaring bright beside your left wing": "intense",
-        "dry smirk": "calm",
-    },
-    "zatanna": {
-        "quick, theatrical without being cheesy, sharp grin": "calm",
-        "backwards incantation snapping crisp off her tongue, dropping two falling sandbags neatly into pillows": "intense",
-        "casual grin fading into genuine focus as she glances at your chest": "battleworn",
-    },
-    "swamp": {
-        "slow, resonant, unhurried—like old timber settling in warm wind": "calm",
-        "calm, heavy, zero anger": "intense",
-        "slow, ancient, quiet finality": "battleworn",
-    },
-    "fate": {
-        "measured, authoritative, zero theatrics": "calm",
-        "quiet, weary empathy": "battleworn",
-        "calm, plain, zero drama": "intense",
-    },
-    "lex": {
-        "": "calm",
-        "snarl flashing under the smile, voice hard": "intense",
-        "on a cracked plaza monitor, tie loose, jaw tight": "battleworn",
-    },
-    "darkseid": {
-        "unhurried, absolute, zero wasted words—no shouting, no threats": "calm",
-        "unhurried, absolute, zero wasted words": "intense",
-        "armor scored, Omega light flaring wild, matter-of-fact": "battleworn",
-    },
-    "metallo": {
-        "flat, mechanical, calm": "calm",
-        "targeting optics flaring, voice sharp": "intense",
-        "from the wrecked chassis, voice breaking into static": "battleworn",
-    },
-    "brainiac": {
-        "cold, synthesized, perfectly level": "calm",
-        "voice sharpening across the plaza speakers": "intense",
-        "signal breaking into static, voice distorted": "battleworn",
-    },
-    "sinestro": {
-        "cool, amused, voice carrying across the yellow channel": "calm",
-        "cold triumph, voice sharp across the pier": "intense",
-        "voice frayed, ring light sputtering over the comm": "battleworn",
-    },
-}
-
-
 def say_mood(slug, dirn):
-    table = PORTRAIT_MOODS.get(slug)
-    if table is None:
+    if slug not in PORTRAIT_KEYS:
         return None
-    mood = table.get(dirn)
-    if mood is None:
-        warn(f"[{slug}] no portrait mood for stage direction: {dirn!r}")
-        return "calm"
-    return mood
+    d = (dirn or "").lower()
+    if any(w in d for w in ("battle", "wound", "wreck", "raw", "exhaust", "tired", "strain", "cracked", "sparking", "scored", "frayed", "sputter", "breaking", "burn", "smoke", "beaten", "hard")):
+        return "battleworn"
+    if any(w in d for w in ("low", "flat", "cold", "quiet", "intense", "sharp", "tense", "firm", "clipped", "dead", "grit", "tight", "serious", "grave", "angry", "snarl", "fierce", "steady", "focused")):
+        return "intense"
+    return "calm"
 
 
 def say_block(name, slug, code, dirn, text):
@@ -687,19 +526,86 @@ def say_block(name, slug, code, dirn, text):
     return block
 
 
-def flatten_dialogue(name, rest):
-    """Normalise dialogue lines into a list of block dicts (some lines have a lead-in sentence)."""
-    blocks = []
+def parse_condition(raw):
+    raw = raw.strip()
+    m = re.match(r"^Origin\s*=\s*(Alien Relic|Lab Accident|Metagene)$", raw)
+    if m:
+        return {"origin": m.group(1)}
+    # "Issue 3 Reported Cleanly" / "Issue 7 Scene 2 Clean" / "Issue 8 Scene 2 Clean"
+    if re.match(r"^Issue\s*3\s+Reported\s+Cleanly$", raw, re.I):
+        return {"notSecret": "ch3_hid_flicker"}
+    if re.match(r"^Issue\s*7\s+Scene\s*2\s+Clean$", raw, re.I):
+        return {"notFlag": "ch7_substation_lost"}
+    if re.match(r"^Issue\s*8\s+Scene\s*2\s+Clean$", raw, re.I):
+        return {"notFlag": "ch8_narrows_gassed"}
+    secs = re.findall(r"secrets\.([a-z0-9_]+)", raw)
+    if secs:
+        if len(secs) == 1:
+            return {"secret": secs[0]}
+        return {"anySecrets": secs}
+    m = re.match(r"^(?:Issue\s*\d+\s+)?([A-Za-z][A-Za-z0-9_]*)\s*=\s*(true|\"[^\"]*\")$", raw)
+    if m:
+        flag, val = m.group(1), m.group(2)
+        if val == "true":
+            return {"flag": flag}
+        return {"flag": flag, "eq": val.strip('"')}
+    m = re.search(r"any prior casualty flag is true\s*\(([^)]+)\)", raw)
+    if m:
+        flags = [re.sub(r"^(?:or\s+)?", "", x.strip(), flags=re.I) for x in m.group(1).split(",") if x.strip() and x.strip().lower() != "or"]
+        return {"anyFlags": flags}
+    m = re.search(r"\b([a-z][a-z0-9_]+)\s*=\s*true\b", raw)
+    if m:
+        return {"flag": m.group(1)}
+    return {"raw": raw}
+
+
+# --------------------------------------------------------------------------------------
+# Blocks / flaw / options
+# --------------------------------------------------------------------------------------
+
+FLAW_STATS = ["Reflex", "Clout", "Composure", "Tactics", "Resilience", "Impact"]
+SHORT_COST_RE = re.compile(
+    r"\s*\((?:Cost:\s*)?("
+    r"-\s?\d+\s+Scene\s+\d+[A-Za-z/ -]*|"
+    r"-\s?\d+\s+next\s+[A-Za-z]+|"
+    r"\+\s?\d+\s*DC\s+(?:on\s+)?(?:your\s+)?Scene\s+\d+[A-Za-z/ -]*|"
+    r"-\s?\d+\s+HP\s+starting\s+Scene\s+\d+|"
+    r"no brute[- ]force[^)]*Scene\s+\d+[^)]*without\s+(?:a\s+)?Surge|"
+    r"can'?t\s+[^)]*Scene\s+\d+[^)]*without\s+(?:a\s+)?Surge"
+    r")\)\.?\s*$", re.I)
+
+
+def parse_flaw_variant(stat, rest, ctx):
     rest = rest.strip()
-    # Handle patterns like: (action text) "quote" extra
+    m = re.search(r"\s*\(Cost:\s*(.*?)\)\.?\s*$", rest, re.I)
+    if m:
+        cost = m.group(1).strip()
+        text = rest[:m.start()].strip()
+    else:
+        m2 = SHORT_COST_RE.search(rest)
+        if m2:
+            cost = m2.group(1).strip()
+            text = rest[:m2.start()].strip()
+        else:
+            cost = None
+            text = rest
+    if cost is None:
+        warn(f"[{ctx}] flaw variant without cost for {stat}")
+        cost = "Signature Flaw complication"
+    fx = parse_fx(cost)
+    return {"text": text, "cost": cost, "fx": fx}
+
+
+def parse_say_line(raw, ctx=""):
+    s = raw.strip()
+    info = speaker_lookup_line(s)
+    if not info:
+        return None
+    name, slug, code, rest = info
     dirn, text = split_dir(rest)
-    if dirn and text:
-        slug, code, base = speaker_info(name)
-        blocks.append(say_block(name, slug, code, dirn, text))
-        return blocks
-    slug, code, base = speaker_info(name)
-    blocks.append(say_block(name, slug, code, "", rest))
-    return blocks
+    fx = parse_fx(rest)
+    display = strip_mech(text)
+    return say_block(name, slug, code, dirn, display), fx
 
 
 def parse_blocks(raw_lines, ctx=""):
@@ -713,418 +619,514 @@ def parse_blocks(raw_lines, ctx=""):
         if in_flaw:
             m = re.match(r"^\*\s*\[If (Reflex|Clout|Composure|Tactics|Resilience|Impact) -1\]:\s*(.*)$", s)
             if m:
-                stat, rest = m.group(1), m.group(2).strip()
-                mc = re.search(r"\s*\(Cost:\s*(.*?)\)\s*$", rest, re.I)
-                if mc:
-                    cost = mc.group(1).strip()
-                    text = rest[:mc.start()].strip()
-                else:
-                    cost = None
-                    text = rest
-                if cost is None:
-                    warn(f"[{ctx}] flaw variant without (Cost:) for {stat}")
-                flaw["variants"][stat] = {"text": text, "cost": cost, "fx": parse_fx(cost or "", f"{ctx} flaw {stat}")}
+                flaw["variants"][m.group(1)] = parse_flaw_variant(m.group(1), m.group(2), ctx)
                 continue
             in_flaw = False
-
-        m = re.match(r"^\*\s*\[Live -1 Flaw Beat(?:\s*—\s*(.*?))?\]:?\s*$", s)
+        m = re.match(r"^\*\s*\[Live -1 Flaw Beat(?:\s*—\s*(.*?))?\]\s*:?\s*$", s)
         if m:
             intro = (m.group(1) or "").strip().rstrip(":")
             flaw = {"intro": intro, "variants": {}}
             in_flaw = True
             continue
-
         m = re.match(r"^\*\s*\[If ([^\]]+)\]:\s*(.*)$", s)
         if m:
             cond_raw, rest = m.group(1).strip(), m.group(2).strip()
+            if re.match(r"^(Reflex|Clout|Composure|Tactics|Resilience|Impact) -1$", cond_raw):
+                warn(f"[{ctx}] stray flaw line outside a Flaw Beat skipped: {s[:80]}")
+                continue
             when = parse_condition(cond_raw)
-            fx = parse_fx(rest, f"{ctx} cond", report=False)
-            fx_report_paren(rest, f"{ctx} cond")
-            blk = {"t": "text", "when": when, "text": rest}
+            fx = parse_fx(rest)
+            display = strip_mech(rest)
+            blk = {"t": "text", "when": when, "text": display}
             if fx:
                 blk["fx"] = fx
             blocks.append(blk)
             continue
-
-        # Dialogue line: "* Name: rest"
-        m = re.match(r"^\*\s*([^:\[\]]{2,48}?):\s*(.*)$", s)
-        if m and not REJECT_NAMES.match(m.group(1).strip()) and not re.match(r"^\d+\.", s[2:]):
-            name = m.group(1).strip()
-            rest = m.group(2).strip()
-            if rest and (rest.startswith("(") or rest.startswith('"') or re.search(r"[A-Za-z]", name)) and "DC " not in name:
-                blocks.extend(flatten_dialogue(name, rest))
-                continue
-
-        # narrative bullet or plain text
+        # Bonus / Penalty lines on branch scenes
+        m = re.match(r"^\((Bonus|Penalty):\s*(.*)\)\s*$", s)
+        if m:
+            fx = parse_fx(s)
+            blk = {"t": "text", "text": s, "when": {"always": True}}
+            if fx:
+                blk["fx"] = fx
+            if m.group(1) == "Penalty":
+                blk["penalty"] = True
+            blocks.append(blk)
+            continue
+        # Dialogue line
+        parsed = parse_say_line(raw, ctx)
+        if parsed:
+            blk, fx = parsed
+            if fx and any(fx.get(k) for k in ("trust", "bond", "lantern", "temper", "hp", "flags", "secrets")):
+                blk["fx"] = fx
+            blocks.append(blk)
+            continue
         t = re.sub(r"^\*\s*", "", s).strip()
         if t:
             blocks.append({"t": "text", "text": t})
+    if flaw:
+        for st in FLAW_STATS:
+            if st not in flaw["variants"]:
+                warn(f"[{ctx}] flaw beat missing variant {st}")
     return blocks, flaw
 
 
-# --------------------------------------------------------------------------------------
-# Options, improv, counter-offers
-# --------------------------------------------------------------------------------------
+# --- Options -------------------------------------------------------------------------
 
-def split_dash(raw):
-    depth = 0
-    for i in range(len(raw) - 2):
-        c = raw[i]
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            depth = max(0, depth - 1)
-        elif depth == 0 and raw[i:i + 3] == " — ":
-            return raw[:i].strip(), raw[i + 3:].strip()
-    return raw.strip(), ""
+def outcome_from_text(raw, ctx, kind="success"):
+    raw = raw.strip()
+    if not raw:
+        return {"text": "", "fx": {}}
+    fx = parse_fx(raw)
+    target = extract_target(raw)
+    display = strip_mech(raw)
+    arch, prefix = split_arch(display)
+    display = prefix if arch else display
+    display = fix_case(display.strip())
+    out = {"text": display, "fx": fx}
+    if arch:
+        out["arch"] = arch
+    if target:
+        out["unlock"] = target
+    return out
 
 
-def process_option_text(raw, subs, ctx):
-    """Parse a non-improv option main text + sub-bullets."""
-    label_part, desc = split_dash(raw)
-    check = None
-    label_fx = {}
-    label = label_part.strip()
-    lm = re.search(r"\(([^()]*)\)\s*$", label_part)
-    if lm:
-        inner = lm.group(1)
-        if re.search(r"DC\s*\d+|lane|Power Stat|Archetype", inner, re.I):
-            check = parse_check(inner)
-            label = label_part[:lm.start()].strip()
-            label_fx = parse_fx(inner, ctx + " label", report=False)
-        elif _has_effect_cue(inner):
-            label_fx = parse_fx(inner, ctx + " label-fx", report=False)
-            fx_report_paren(label_part, ctx + " label-fx")
-            label = label_part[:lm.start()].strip()
-
-    inline_sf = None
-    desc_main = desc
-    # Inline "(Success: ...; Fail: ...)" at the end of the description
-    tp = trailing_paren(desc_main)
-    if tp and re.search(r"\bSuccess:", tp[2]) and re.search(r"\bFail", tp[2]):
-        inner = tp[2]
-        desc_main = desc_main[:tp[0]].rstrip()
-        m = re.match(r"\s*Success:\s*(.*?)\s*;\s*Fail(?:[^:]*)?:\s*(.*)$", inner, re.S)
-        if m:
-            inline_sf = (m.group(1).strip(), m.group(2).strip())
+def merge_fx(a, b):
+    out = json.loads(json.dumps(a or {}))
+    for k, v in (b or {}).items():
+        if k in ("lantern", "temper", "flags", "secrets"):
+            out.setdefault(k, {})
+            for kk, vv in v.items():
+                if isinstance(vv, bool) or isinstance(vv, str):
+                    out[k][kk] = vv
+                else:
+                    out[k][kk] = out[k].get(kk, 0) + vv
+        elif k in ("bonus", "dc", "hpDelay", "requireSurge"):
+            out.setdefault(k, [])
+            for item in v:
+                if item not in out[k]:
+                    out[k].append(item)
+        elif k in ("trust", "bond", "hp", "tier"):
+            out[k] = out.get(k, 0) + v
         else:
-            warn(f"[{ctx}] could not split inline Success/Fail: {inner[:120]}")
-    elif tp and not subs and re.search(r"\bSuccess:", tp[2]):
-        inner = tp[2]
-        desc_main = desc_main[:tp[0]].rstrip()
-        m = re.match(r"\s*Success:\s*(.*)$", inner, re.S)
-        if m:
-            inline_sf = (m.group(1).strip(), None)
-    elif tp and not subs:
-        # pure inline effect paren
-        inner = tp[2]
-        if _has_effect_cue(inner) and inner.strip().startswith(("+", "-", "Sets", "intel", "Unlocks", "Tier")):
-            desc_main = desc_main[:tp[0]].rstrip()
+            out[k] = v
+    return out
 
-    desc_fx = parse_fx(desc_main, ctx + " desc", report=False)
-    fx_report_paren(desc_main, ctx + " desc")
-    if not subs and tp and inline_sf is None:
-        desc_fx.update(parse_fx(tp[2], ctx + " desc-paren", report=False))
 
-    def merge_fx(a, b):
-        out = json.loads(json.dumps(a))
-        for k, v in b.items():
-            if k in ("lantern", "temper", "flags", "secrets"):
-                out.setdefault(k, {})
-                for kk, vv in v.items():
-                    out[k][kk] = out[k].get(kk, 0) + vv if not isinstance(vv, bool) else vv
-            elif k in ("bonus", "dc", "hpDelay", "requireSurge"):
-                out.setdefault(k, [])
-                for item in v:
-                    if item not in out[k]:
-                        out[k].append(item)
-            elif k in ("trust", "bond", "hp", "ringBoost"):
-                out[k] = out.get(k, 0) + v
-            else:
-                out[k] = v
-        return out
+REPLY_PREFIX_RE = re.compile(r"^([A-Za-z][A-Za-z' .’()\-]{1,38}?)\s+Reply:\s*(.*)$")
 
-    base_fx = merge_fx(label_fx, desc_fx)
 
-    success = None
-    fail = None
-    if inline_sf:
-        success = parse_outcome(inline_sf[0], ctx + " inlineSuccess")
-        success["fx"] = merge_fx(base_fx, success["fx"])
-        if re.search(r"Counter-Offer", inline_sf[0], re.I):
-            success["offer"] = True
-        if inline_sf[1] is not None:
-            fail = parse_outcome(inline_sf[1], ctx + " inlineFail")
-            fail["fx"] = merge_fx(base_fx, fail["fx"])
-            if re.search(r"Counter-Offer", inline_sf[1], re.I):
-                fail["offer"] = True
-    elif subs:
-        for kind, text in subs:
-            if kind == "success" and success is None:
-                success = parse_outcome(text, ctx + " success")
-                if re.search(r"Counter-Offer", text, re.I):
-                    success["offer"] = True
-            elif kind == "fail" and fail is None:
-                fail = parse_outcome(text, ctx + " fail")
-                if re.search(r"Counter-Offer", text, re.I):
-                    fail["offer"] = True
-            elif kind == "outcome" and success is None:
-                success = parse_outcome(text, ctx + " outcome")
-                if re.search(r"Counter-Offer", text, re.I):
-                    success["offer"] = True
-            elif kind == "outcome" and fail is None:
-                fail = parse_outcome(text, ctx + " outcome")
-                if re.search(r"Counter-Offer", text, re.I):
-                    fail["offer"] = True
-        if success is None:
-            success = {"text": desc_main, "fx": {}}
-        success["fx"] = merge_fx(base_fx, success.get("fx", {}))
-        if fail is not None:
-            fail["fx"] = merge_fx(base_fx, fail.get("fx", {}))
-    else:
-        success = {"text": desc_main, "fx": base_fx}
-        fail = None
-
-    return {
-        "label": label,
-        "desc": desc_main,
-        "check": check,
-        "success": success,
-        "fail": fail,
-    }
+def parse_reply_line(rest, ctx):
+    """Parse 'Nightwing Reply:' / 'Batman (Comm):' style reply text."""
+    rest = rest.strip()
+    dirn, text = split_dir(rest)
+    fx = parse_fx(rest)
+    display = strip_mech(text)
+    # trailing mechanical fragment may remain outside quote: strip after closing quote
+    m = re.match(r'^(".*?")\s*(.*)$', display)
+    if m:
+        display = m.group(1)
+    return fix_case(display), dirn, fx
 
 
 def parse_improv_line(raw, ctx):
-    m = re.match(r"^Table-Talk\s*/\s*Improv\s*\((Spend\s+(\d+)\s+Surge\s+or\s+)?([^)]*?)\)\s*—\s*(.*)$", raw, re.I)
+    m = re.match(r"^Table-Talk\s*/\s*Improv\s*\(([^()]*)\)\s*—\s*(.*)$", raw, re.I)
     if not m:
         warn(f"[{ctx}] unparsable Table-Talk line: {raw[:120]}")
         return None
-    surge_cost = int(m.group(2)) if m.group(2) else 1
-    check_txt = m.group(3)
-    desc = m.group(4).strip()
+    inside = m.group(1).strip()
+    desc = m.group(2).strip()
+    surge_cost = 1
+    ms = re.search(r"Spend\s+(\d+)\s+(?:Heroic\s+)?Surge", inside, re.I)
+    if ms:
+        surge_cost = int(ms.group(1))
+    check_txt = re.sub(r"^Spend\s+\d+\s+(?:Heroic\s+)?Surge\s+or\s+", "", inside, flags=re.I)
     check = parse_check(check_txt)
     if check is None:
-        warn(f"[{ctx}] Table-Talk without DC/stats: {check_txt[:80]}")
-    tp = trailing_paren(desc)
-    fx = parse_fx(desc, ctx + " improv", report=False)
-    fx_report_paren(desc, ctx + " improv")
-    display = desc
-    if tp and (_has_effect_cue(tp[2]) or re.search(r"flag|Rewrites|removes", tp[2], re.I)):
-        display = desc[:tp[0]].rstrip()
-    return {"kind": "improv", "label": "Table-Talk / Improv", "desc": display, "check": check,
-            "surgeCost": surge_cost, "fx": fx}
+        warn(f"[{ctx}] Table-Talk without DC: {inside[:90]}")
+    target = extract_target(desc)
+    fx = parse_fx(desc)
+    display = strip_mech(desc)
+    if not fx:
+        # Compact issues script the Table-Talk action without a parenthetical outcome:
+        # the slot grants +1 on the next check in the scene.
+        fx = {"bonus": [{"scope": "next", "stats": ["*"], "delta": 1}]}
+    imp = {"kind": "improv", "label": "Table-Talk / Improv", "desc": display, "check": check,
+           "surgeCost": surge_cost, "fx": fx}
+    if target:
+        imp["unlock"] = target
+    return imp
 
 
-def parse_option_region(lines, ctx):
-    options = []
-    improv = None
-    cur = None
-    post_lines = []
-    for raw in lines:
-        s = raw.strip()
-        if not s or is_sep(s):
-            continue
-        m = re.match(r"^\*\s+(\d+)\.\s+(.*)$", raw)
-        if m:
-            if cur:
-                options.append(cur)
-            cur = {"n": int(m.group(1)), "main": m.group(2).strip(), "subs": []}
-            continue
-        m = re.match(r"^\s+\*\s+(.*)$", raw)
-        if m and cur is not None:
-            sub = m.group(1).strip()
-            ms = re.match(r"^(Success|Fail|Outcome)\b([^:]*):\s*(.*)$", sub)
-            if ms:
-                kind = ms.group(1).lower()
-                cur["subs"].append([kind, ms.group(3).strip()])
-            else:
-                cur.setdefault("extra", []).append(sub)
-            continue
-        if cur is not None:
-            # dialogue / cut lines that follow the option list inside the same scene
-            post_lines.append(raw)
-        else:
-            warn(f"[{ctx}] stray line before first option: {s[:100]}")
-    if cur:
-        options.append(cur)
-
-    main_options = []
-    for o in options:
-        raw_main = o["main"]
-        if raw_main.lower().startswith("table-talk"):
-            imp = parse_improv_line(raw_main, ctx)
-            if imp:
-                improv = imp
-            continue
-        if o.get("extra"):
-            warn(f"[{ctx}] option {o['n']} has extra lines: {o['extra'][:1]}")
-        parsed = process_option_text(raw_main, o["subs"], f"{ctx} opt{o['n']}")
-        parsed["n"] = len(main_options) + 1
-        main_options.append(parsed)
-    return main_options, improv
+def parse_counter_offer_single(header_kind, rest, ctx):
+    rest = rest.strip()
+    m = re.match(r"^Spend\s+(\d+)\s+(?:Heroic\s+)?Surge\s+(?:to\s+)?(.*)$", rest, re.I)
+    if not m:
+        warn(f"[{ctx}] unparsable inline counter-offer: {rest[:120]}")
+        return None
+    cost = int(m.group(1))
+    body = m.group(2).strip()
+    save_part, stand_part = split_top_comma_or(body)
+    save_fx = parse_fx(save_part)
+    save_text = strip_mech(save_part)
+    stand_fx = parse_fx(stand_part)
+    stand_text = strip_mech(stand_part)
+    return {
+        "kind": header_kind,
+        "save": {"text": fix_case(save_text), "fx": save_fx, "surgeCost": cost},
+        "stand": {"text": fix_case(stand_text), "fx": stand_fx},
+    }
 
 
-def parse_unnumbered_options(lines, ctx):
-    """Scene-4 style lists without numbers. Returns (options, improv, postBlocks)."""
-    options = []
-    improv = None
-    post_lines = []
-    cur = None
-    seen_option = False
-
-    def finish():
-        nonlocal cur
-        if cur is not None:
-            parsed = process_option_text(cur["main"], cur["subs"], f"{ctx} opt{len(options)+1}")
-            parsed["n"] = len(options) + 1
-            options.append(parsed)
-            cur = None
-
-    for raw in lines:
-        s = raw.strip()
-        if not s or is_sep(s):
-            continue
-        m = re.match(r"^\*\s+(\d+)\.\s+(.*)$", raw)
-        if m:
-            finish()
-            cur = {"main": m.group(2).strip(), "subs": []}
-            seen_option = True
-            continue
-        m = re.match(r"^\*\s+(.*)$", raw)
-        if m and not raw.startswith(" "):
-            body = m.group(1).strip()
-            dm = re.match(r"^([^:\[\]]{2,48}?):\s*(.*)$", body)
-            is_dialogue = bool(dm and not REJECT_NAMES.match(dm.group(1).strip()))
-            if body.lower().startswith("table-talk"):
-                finish()
-                improv = parse_improv_line(body, ctx)
-                seen_option = True
-                continue
-            if is_dialogue or body.startswith("(") or body.startswith("→"):
-                finish()
-                post_lines.append(raw)
-                continue
-            finish()
-            cur = {"main": body, "subs": []}
-            seen_option = True
-            continue
-        m = re.match(r"^\s+\*\s+(.*)$", raw)
-        if m and cur is not None:
-            sub = m.group(1).strip()
-            ms = re.match(r"^(Success|Fail|Outcome)\b([^:]*):\s*(.*)$", sub)
-            if ms:
-                cur["subs"].append([ms.group(1).lower(), ms.group(3).strip()])
-            else:
-                cur.setdefault("extra", []).append(sub)
-            continue
-        # plain narrative line after options
-        finish()
-        post_lines.append(raw)
-    finish()
-    post_blocks, _ = parse_blocks(post_lines, ctx + " post") if post_lines else ([], None)
-    return options, improv, post_blocks
-
-
-def parse_counter_offer(lines, ctx):
-    header = lines[0].strip()
-    m = re.match(r"^(.*?)\s*Counter-Offer\s*\(Last-Second Save[^)]*\):\s*$", header)
-    kind = (m.group(1).strip() if m else "Civilian") or "Civilian"
-    if m is None:
-        warn(f"[{ctx}] odd counter-offer header: {header[:120]}")
+def parse_counter_offer_block(kind, lines, ctx):
     save = None
     stand = None
-    for raw in lines[1:]:
+    for raw in lines:
         s = raw.strip()
         if not s or is_sep(s):
             continue
         m = re.match(r"^\*\s*Spend\s+(\d+)\s+Heroic\s+Surge\s*\(automatic save\):\s*(.*)$", s, re.I)
         if m:
-            save = parse_outcome(m.group(2), ctx + " save")
+            save = outcome_from_text(m.group(2), f"{ctx} save")
             save["surgeCost"] = int(m.group(1))
+            save.pop("unlock", None)
             continue
         m = re.match(r"^\*\s*Let the roll stand:\s*(.*)$", s, re.I)
         if m:
-            stand = parse_outcome(m.group(1), ctx + " stand")
+            stand = outcome_from_text(m.group(1), f"{ctx} stand")
+            stand.pop("unlock", None)
             continue
-        if not re.match(r"^[A-Z][A-Za-z ]*$", s):
-            warn(f"[{ctx}] unexpected counter-offer line: {s[:110]}")
+        warn(f"[{ctx}] unexpected counter-offer line: {s[:100]}")
     if save is None or stand is None:
-        warn(f"[{ctx}] incomplete counter-offer ({kind}): save={bool(save)} stand={bool(stand)}")
+        warn(f"[{ctx}] incomplete counter-offer ({kind})")
     return {"kind": kind, "save": save, "stand": stand}
 
 
-def split_counter_offer(lines):
-    for i, raw in enumerate(lines):
-        if re.match(r"^\s*.*Counter-Offer\s*\(Last-Second Save.*\):\s*$", raw.strip()):
-            return lines[:i], lines[i:]
-    return lines, None
+def parse_option_main(raw, ctx):
+    """Parse one numbered option's main line into label/desc/check/inline outcomes."""
+    left, desc = split_top_dash(raw)
+    check = None
+    if desc == "":
+        m = re.match(r'^([A-Z][A-Za-z ]{1,18}):\s+(.*)$', left)
+        if m and m.group(2).lstrip().startswith('"'):
+            return {"label": m.group(1).strip(), "desc": m.group(2).strip(), "check": None,
+                    "inline_success": None, "inline_fail": None, "desc_fx": {}, "arch": None}
+    check = None
+    extra_target = None
+    m = re.search(r"\(([^()]*)\)\s*$", left)
+    if m and re.search(r"DC\s*\d+|Power Stat|Archetype", m.group(1), re.I):
+        check = parse_check(m.group(1))
+        label = left[:m.start()].strip()
+    else:
+        # Compact-issue form with no description: "Label (Stat or Stat DC 12) → Clean: Scene 2A / Rough: Scene 2B."
+        cand = None
+        for cm in re.finditer(r"\(([^()]*)\)", left):
+            if re.search(r"DC\s*\d+", cm.group(1), re.I) and re.search(r"^[^—\"]*$", cm.group(1)):
+                cand = cm
+        if cand is not None:
+            check = parse_check(cand.group(1))
+            label = left[:cand.start()].strip()
+            suffix = left[cand.end():].strip()
+            if suffix:
+                extra_target = extract_target(suffix)
+        else:
+            label = left.strip()
+    if label.endswith(":") and desc == "":
+        label = label[:-1].strip()
+
+    inline_success = None
+    inline_fail = None
+    desc_fx = {}
+
+    # inline "(Success: ... / Fail: ...)" inside the description
+    tpf = trailing_paren_flex(desc)
+    tp = (tpf[0], tpf[1], tpf[2]) if tpf else None
+    if tp and re.search(r"\bSuccess:", tp[2]):
+        inner = tp[2]
+        desc = desc[:tp[0]].rstrip()
+        m2 = re.match(r"\s*Success:\s*(.*?)\s*/\s*Fail(?:[^:]*):\s*(.*)$", inner, re.S)
+        if m2:
+            inline_success = outcome_from_text(m2.group(1), ctx + " inlineSuccess")
+            inline_fail = outcome_from_text(m2.group(2), ctx + " inlineFail")
+            if re.search(r"Counter-Offer", m2.group(2), re.I):
+                inline_fail["offer"] = True
+        else:
+            m3 = re.match(r"\s*Success:\s*(.*)$", inner, re.S)
+            if m3:
+                inline_success = outcome_from_text(m3.group(1), ctx + " inlineSuccess")
+    else:
+        # pure effect parenthetical at end of desc (after description or quote)
+        if tp and has_effect_cue(tp[2]):
+            inner = tp[2]
+            tgt = extract_target(desc[tp[0]:])
+            desc_fx = parse_fx(inner)
+            if tgt:
+                desc_fx["_target"] = tgt
+            desc = desc[:tp[0]].rstrip()
+
+    # target arrow and arch list in desc
+    target = extract_target(desc) or desc_fx.pop("_target", None) or extra_target
+    desc_no_arrow = remove_arrow(desc)
+    arch, prefix = split_arch(desc_no_arrow)
+    desc_display = strip_mech(prefix if arch else desc_no_arrow)
+    desc_display = desc_display.strip()
+    return {
+        "label": label, "desc": desc_display, "check": check,
+        "inline_success": inline_success, "inline_fail": inline_fail,
+        "desc_fx": desc_fx, "arch": arch, "target": target,
+    }
+
+
+def parse_option_region(opt_lines, ctx):
+    """Parse numbered options + sub-bullets + improv. Returns (options, improv, post_lines)."""
+    options = []
+    improv = None
+    post = []
+    cur = None
+    in_arch_mode = None  # 'success' | 'fail' | None
+
+    def finish():
+        nonlocal cur
+        if cur is not None:
+            options.append(cur)
+            cur = None
+
+    for raw in opt_lines:
+        s = raw.strip()
+        if not s or is_sep(s):
+            continue
+        # numbered option line (2+ leading spaces or plain at top level)
+        m = re.match(r"^\s*(\d+)\.\s+(.*)$", raw)
+        if m:
+            finish()
+            in_arch_mode = None
+            body = m.group(2).strip()
+            if body.lower().startswith("table-talk"):
+                improv = parse_improv_line(body, ctx)
+                continue
+            parsed = parse_option_main(body, ctx)
+            parsed["n"] = int(m.group(1))
+            parsed["subs"] = []
+            cur = {"raw": parsed, "sub_success": None, "sub_fail": None, "sub_outcome": None, "extra": []}
+            continue
+        # sub-bullet
+        m = re.match(r"^\s*\*\s+(.*)$", raw)
+        if m:
+            if cur is None:
+                warn(f"[{ctx}] stray sub-bullet: {s[:90]}")
+                continue
+            body = m.group(1).strip()
+            mc = re.match(r"^\[If ([^\]]+)\]:\s*(.*)$", body)
+            if mc and cur is not None:
+                cond_when = parse_condition(mc.group(1).strip())
+                cond_rest = mc.group(2).strip()
+                cond_fx = parse_fx(cond_rest)
+                cur.setdefault("conds", []).append({"when": cond_when, "text": fix_case(strip_mech(cond_rest)), "fx": cond_fx,
+                                                     "target": extract_target(cond_rest)})
+                continue
+            mm = re.match(r"^(Success|Fail|Outcome)\b([^:]*):\s*(.*)$", body)
+            if mm:
+                kind = mm.group(1).lower()
+                qual = mm.group(2).strip()
+                rest = mm.group(3).strip()
+                if kind == "outcome":
+                    cur["sub_outcome"] = rest
+                    in_arch_mode = "success"
+                elif kind == "success":
+                    cur["sub_success"] = rest
+                    in_arch_mode = "success"
+                else:
+                    cur["sub_fail"] = rest
+                    in_arch_mode = "fail"
+                continue
+            # dialogue reply
+            mr = REPLY_PREFIX_RE.match(body)
+            if mr and cur is not None:
+                speaker_name = mr.group(1).strip()
+                info = speaker_info(re.sub(r"\s*\([^)]*\)\s*$", "", speaker_name))
+                reply_text, dirn, fx = parse_reply_line(mr.group(2), ctx)
+                cur.setdefault("reply", {"speaker": speaker_name, "text": reply_text, "dir": dirn, "fx": fx,
+                                         "target": extract_target(mr.group(2))})
+                in_arch_mode = None
+                continue
+            # generic "Speaker: ..." reply sub-bullet (e.g. Batman (Comm): ...)
+            info = speaker_lookup_line(body)
+            if info and cur is not None:
+                name, slug, code, rest = info
+                reply_text, dirn, fx = parse_reply_line(rest, ctx)
+                cur.setdefault("reply", {"speaker": name, "text": reply_text, "dir": dirn, "fx": fx,
+                                         "who": slug, "code": code, "target": extract_target(rest)})
+                in_arch_mode = None
+                continue
+            # arch line
+            ma = ARCH_LINE_RE.match(body)
+            if ma and cur is not None:
+                target_key = in_arch_mode or "success"
+                clause = remove_arrow(ma.group(2).strip()).strip(" .")
+                cur.setdefault("arch", {}).setdefault(target_key, {})
+                cur["arch"][target_key][ARCH_MAP[ma.group(1)]] = clause
+                continue
+            # standalone fx line
+            if cur is not None and (body.startswith("(") or re.match(r"^(Sets?|Unlocks?|Grants?|\+|-)\b", body)):
+                cur.setdefault("fx_lines", []).append((in_arch_mode or "success", body))
+                continue
+            if cur is not None:
+                cur.setdefault("extra", []).append(body)
+            else:
+                warn(f"[{ctx}] stray option line: {s[:90]}")
+            continue
+        # non-bullet line inside options region -> post content (cut lines etc.)
+        finish()
+        in_arch_mode = None
+        post.append(raw)
+    finish()
+
+    out_options = []
+    for i, o in enumerate(options):
+        p = o["raw"]
+        success = None
+        fail = None
+        target = p.get("target") or ((o.get("reply") or {}).get("target"))
+        desc_fx = p.get("desc_fx") or {}
+        arch_desc = p.get("arch")
+        # inline outcome pair
+        if p.get("inline_success") is not None:
+            success = p["inline_success"]
+            fail = p.get("inline_fail")
+            success["fx"] = merge_fx(desc_fx, success.get("fx", {}))
+            if fail is not None:
+                fail["fx"] = merge_fx(desc_fx, fail.get("fx", {}))
+            if target and "unlock" not in success:
+                success["unlock"] = target
+            if target and fail is not None and "unlock" not in fail:
+                fail["unlock"] = target
+        # sub-bullet outcomes
+        sub_arch = o.get("arch", {})
+        if success is None and o.get("sub_success") is not None:
+            success = outcome_from_text(o["sub_success"], ctx)
+        if success is None and o.get("sub_outcome") is not None:
+            success = outcome_from_text(o["sub_outcome"], ctx)
+        if success is None and o.get("reply") is not None:
+            success = {"text": o["reply"]["text"], "fx": {}}
+            sp = {"name": o["reply"]["speaker"]}
+            info = speaker_info(re.sub(r"\s*\([^)]*\)\s*$", "", o["reply"]["speaker"]))
+            if info:
+                sp.update({"who": o["reply"].get("who") or info[0], "code": o["reply"].get("code") or info[1]})
+            if o["reply"].get("dir"):
+                sp["dir"] = o["reply"]["dir"]
+            success["speaker"] = sp
+            success["fx"] = merge_fx(success.get("fx", {}), o["reply"]["fx"])
+        if o.get("sub_fail") is not None:
+            fail = outcome_from_text(o["sub_fail"], ctx)
+            if re.search(r"Counter-Offer", o["sub_fail"], re.I):
+                fail["offer"] = True
+        if o.get("conds"):
+            if success is None:
+                success = {"text": "", "fx": {}}
+            success["conds"] = o["conds"]
+            for cnd in o["conds"]:
+                tgt_c = cnd.pop("target", None)
+                if tgt_c and not target:
+                    target = tgt_c
+        # arch maps
+        if arch_desc and success is not None:
+            success.setdefault("arch", {})
+            success["arch"].update(arch_desc)
+        elif arch_desc and success is None:
+            success = {"text": "", "fx": {}, "arch": arch_desc}
+        for kind, arch in sub_arch.items():
+            if kind == "success" and success is None:
+                success = {"text": "", "fx": {}}
+            if kind == "success" and success is not None:
+                success.setdefault("arch", {}).update(arch)
+            if kind == "fail" and fail is not None:
+                fail.setdefault("arch", {}).update(arch)
+        # standalone fx lines
+        for kind, body in o.get("fx_lines", []):
+            fx = parse_fx(body)
+            tgt = extract_target(body)
+            if kind == "fail" and fail is not None:
+                fail["fx"] = merge_fx(fail.get("fx", {}), fx)
+                if tgt and "unlock" not in fail:
+                    fail["unlock"] = tgt
+            elif kind == "fail" and fail is None:
+                fail = {"text": "", "fx": fx}
+            else:
+                if success is None:
+                    success = {"text": "", "fx": {}}
+                success["fx"] = merge_fx(success.get("fx", {}), fx)
+                if tgt and "unlock" not in success:
+                    success["unlock"] = tgt
+        if success is not None:
+            success["fx"] = merge_fx(desc_fx, success.get("fx", {}))
+            if target and "unlock" not in success:
+                success["unlock"] = target
+        if success is None:
+            # story option or check with no explicit outcome
+            success = {"text": "", "fx": merge_fx(desc_fx, {})}
+            if target:
+                success["unlock"] = target
+        if fail is not None:
+            fail["fx"] = merge_fx(desc_fx, fail.get("fx", {}))
+        if o.get("extra"):
+            warn(f"[{ctx}] option {p['label']} extra lines: {o['extra'][:1]}")
+        label = p["label"].rstrip(":").strip()
+        opt = {
+            "label": label,
+            "desc": p["desc"],
+            "check": p["check"],
+            "success": success,
+            "fail": fail,
+            "n": len(out_options) + 1,
+        }
+        out_options.append(opt)
+    return out_options, improv, post
 
 
 # --------------------------------------------------------------------------------------
-# Scenes / chapters
+# Scenes
 # --------------------------------------------------------------------------------------
 
 def scene_key(ch, num):
-    return f"ch{ch}_s{num.lower()}"
+    return f"ch{ch}_s{str(num).lower()}"
 
 
-def default_next(ch, num, kind, present, shared3):
-    s = lambda n: scene_key(ch, n)
-    if ch == 33:
-        if num == "1":
-            return s("2")
-        if num == "2":
-            return "__ledger__"
-        return None
-    if num == "1":
-        return s("2")
-    if num == "2":
-        if kind == "fail":
-            return s("3B") if "3B" in present else (s("3") if "3" in present and not shared3 else s("4"))
-        return s("3A") if "3A" in present else (s("3") if "3" in present else s("4"))
-    if num in ("3A", "3B"):
-        return s("3") if shared3 else s("4")
-    if num == "3":
-        return s("4")
-    if num == "4":
-        return "__next__"
-    return None
-
-
-def resolve_outcome_next(ch, num, kind, outcome, present, shared3, ctx):
-    dflt = default_next(ch, num, kind, present, shared3)
-    if not outcome:
-        return dflt
-    un = outcome.pop("unlock", None)
-    if un:
-        target = scene_key(ch, un)
-        if un in present and (num != "3" or shared3):
-            return target
-        # e.g. Ch 5 "unlocks Scene 3A: Clean Hold" only names a success state; no separate node
-        return dflt
-    return dflt
-
-
-def mark_offer(fail, ctx):
-    if fail and re.search(r"Counter-Offer", fail.get("_raw", ""), re.I):
-        fail["offer"] = True
-
-
-def parse_scene_segment(ch, seg, present, shared3):
-    num = seg["num"]
-    lines = seg["lines"]
-    ctx = f"ch{ch} s{num}"
-    ci = None
-    for i, l in enumerate(lines):
-        s = l.strip()
-        if re.match(r"^Choice\s+—", s) or (ch == 33 and num == "2" and s.startswith("Choose your Endgame")):
-            ci = i
-            break
-    node = {
-        "id": scene_key(ch, num), "num": num, "label": f"Scene {num}", "title": seg["title"],
+def new_scene(ch, num, label, title, sid=None):
+    return {
+        "id": sid or scene_key(ch, num), "num": str(num), "label": label, "title": title,
         "blocks": [], "flaw": None, "choicePrompt": None, "options": [], "improv": None,
         "counterOffer": None, "autoNext": None, "onEnter": None,
     }
+
+
+def split_counter_offer_lines(post):
+    """Find a counter-offer in the post-options lines. Returns (remaining, counterOffer|None)."""
+    for i, raw in enumerate(post):
+        s = raw.strip()
+        m = re.match(r"^(.*?)\s*Counter-Offer\s*\((.*?)\):\s*$", s)
+        if m:
+            kind = m.group(1).strip() or "Civilian"
+            return post[:i], ("block", kind, post[i + 1:])
+        m = re.match(r"^(.*?)\s*Counter-Offer\s*\(if failed\):\s*(.+)$", s, re.I)
+        if m:
+            kind = m.group(1).strip() or "Civilian"
+            return post[:i], ("single", kind, m.group(2).strip())
+    return post, None
+
+
+def parse_scene_segment(ch, seg, ctx, sid=None, label=None, num=None, title=None):
+    lines = seg["lines"]
+    num = num if num is not None else seg["num"]
+    label = label if label is not None else f"Scene {num}"
+    title = title if title is not None else seg["title"]
+    node = new_scene(ch, num, label, title, sid=sid)
+
+    ci = None
+    for i, l in enumerate(lines):
+        s = l.strip()
+        if re.match(r"^Choice\s+—", s) or re.match(r"^Shared Action\s+—", s):
+            ci = i
+            break
     if ci is None:
         blocks, flaw = parse_blocks(lines, ctx)
         node["blocks"] = blocks
@@ -1135,316 +1137,531 @@ def parse_scene_segment(ch, seg, present, shared3):
     blocks, flaw = parse_blocks(pre, ctx)
     node["blocks"] = blocks
     node["flaw"] = flaw
-    node["choicePrompt"] = re.sub(r"^Choice\s+—\s*", "", lines[ci].strip())
+    prompt_line = lines[ci].strip()
+    prompt = re.sub(r"^(?:Choice|Shared Action)\s+—\s*", "", prompt_line).strip()
+    node["choicePrompt"] = prompt
 
-    if ch == 33 and num == "2":
-        node["endgames"] = parse_endgames(post, ctx)
-        return node
+    # split options region from trailing narrative (cut lines etc.) and counter-offer
+    opt_region = []
+    tail = []
+    seen_option = False
+    for raw in post:
+        s = raw.strip()
+        if not s or is_sep(s):
+            continue
+        if re.match(r"^\s*\d+\.\s+", raw):
+            seen_option = True
+            opt_region.append(raw)
+            continue
+        if seen_option and re.match(r"^\s*\*", raw):
+            opt_region.append(raw)
+            continue
+        if 'Counter-Offer' in s:
+            tail.append(raw)
+            continue
+        # non-option trailing content
+        tail.append(raw)
 
-    opts_raw, counter_raw = split_counter_offer(post)
-    has_numbered = any(re.match(r"^\*\s+\d+\.\s", l) for l in opts_raw)
-    if has_numbered:
-        options, improv = parse_option_region(opts_raw, ctx)
-        post_blocks = []
-    else:
-        options, improv, post_blocks = parse_unnumbered_options(opts_raw, ctx)
-    counter = parse_counter_offer(counter_raw, ctx) if counter_raw else None
-    if post_blocks:
-        node["blocks"].extend(post_blocks)
-    if counter:
-        node["counterOffer"] = counter
+    # separate counter-offer from tail
+    tail, co_info = split_counter_offer_lines(tail)
+    if co_info:
+        mode, kind, extra = co_info
+        if mode == "block":
+            node["counterOffer"] = parse_counter_offer_block(kind, extra, ctx)
+        else:
+            node["counterOffer"] = parse_counter_offer_single(kind, extra, ctx)
+
+    # any counter-offer sub-bullets included in opt_region? (indented * Spend / Let the roll stand)
+    clean_opts = []
+    co_extra_lines = []
+    for raw in opt_region:
+        s = raw.strip()
+        if re.match(r"^\s*\*\s*(Spend\s+\d+\s+Heroic\s+Surge|Let the roll stand)", s, re.I):
+            co_extra_lines.append(raw)
+            continue
+        clean_opts.append(raw)
+    if co_extra_lines:
+        # multi-line style where header was in tail and bullets came before? merge
+        if node["counterOffer"] is None:
+            # find kind from tail header text
+            kind = "Civilian"
+            for raw in post:
+                m = re.match(r"^(.*?)\s*Counter-Offer\s*\(", raw.strip())
+                if m:
+                    kind = m.group(1).strip() or "Civilian"
+                    break
+            node["counterOffer"] = parse_counter_offer_block(kind, co_extra_lines, ctx)
+        else:
+            # bullets after single-line form: ignore
+            pass
+
+    options, improv, post_lines = parse_option_region(clean_opts, ctx)
+    if options and node.get("counterOffer"):
+        for o in options:
+            if o.get("check") and o.get("fail") is None:
+                tgt = (o.get("success") or {}).get("next") or default_next(ch, node["num"], set())
+                o["fail"] = {"text": "The check fails—the Counter-Offer below decides how hard the backlash lands.", "fx": {}, "offer": True, "next": tgt}
+    if post_lines:
+        tail = post_lines + tail
+    if tail:
+        tb, _ = parse_blocks(tail, ctx)
+        node["blocks"].extend(tb)
     node["options"] = options
     node["improv"] = improv
     return node
 
 
-def parse_shared_scene(ch, seg, present):
-    """Segment: Shared Scene 3 Action Choices — <prompt>"""
-    header = seg["lines"][0].strip()
-    m = re.match(r"^Shared Scene 3 Action Choices\s*[—-]\s*(.*)$", header)
-    prompt = m.group(1).strip() if m else header
-    rest = seg["lines"][1:]
-    ctx = f"ch{ch} shared3"
-    # split blocks before first option
+def split_scenes(body):
+    """Split an issue body into ('summary', lines) and scene segments."""
+    segs = []
+    cur = None
+    summary = []
+    for raw in body:
+        s = raw.strip()
+        if not s or is_sep(s):
+            continue
+        m = re.match(r"^Scene\s+(\d+[AB]?)\s+—\s+(.+)$", s)
+        if m:
+            numtok = m.group(1)
+            rest = m.group(2).strip()
+            if numtok.startswith("2A") and ("/ Scene 2B" in rest or "Scene 2B" in rest):
+                # combined Scene 2A — A / Scene 2B — B
+                parts = re.split(r"\s*/\s*Scene\s+2B\s+—\s*", rest, maxsplit=1)
+                title = " / ".join(p.strip() for p in parts)
+                cur = {"kind": "scene", "num": "2", "label": "Scene 2A / 2B", "title": title, "lines": []}
+            else:
+                cur = {"kind": "scene", "num": numtok, "label": f"Scene {numtok}", "title": rest, "lines": []}
+            segs.append(cur)
+            continue
+        if re.match(r"^Shared Scene 2 Action Choices\b", s):
+            m2 = re.match(r"^Shared Scene 2 Action Choices\s*[—-]\s*(.*)$", s)
+            prompt = m2.group(1).strip() if m2 else s
+            cur = {"kind": "shared2", "num": "2", "label": "Scene 2", "title": "Action Choices",
+                   "prompt": prompt, "lines": []}
+            segs.append(cur)
+            continue
+        if cur is None:
+            summary.append(raw)
+        else:
+            cur["lines"].append(raw)
+    return summary, segs
+
+
+def parse_shared2(ch, seg, ctx):
+    lines = seg["lines"]
+    # blocks before first numbered option
     first_opt = None
-    for i, l in enumerate(rest):
-        if re.match(r"^\*\s+\d+\.\s", l):
+    for i, raw in enumerate(lines):
+        if re.match(r"^\s*\d+\.\s+", raw):
             first_opt = i
             break
     if first_opt is None:
-        warn(f"[{ctx}] no options found")
-        pre, post = rest, []
+        pre, post = lines, []
     else:
-        pre, post = rest[:first_opt], rest[first_opt:]
+        pre, post = lines[:first_opt], lines[first_opt:]
     blocks, _ = parse_blocks(pre, ctx)
-    opts_raw, counter_raw = split_counter_offer(post)
-    options, improv = parse_option_region(opts_raw, ctx)
-    blocks.extend(improv.pop("_post", []) if isinstance(improv, dict) else [])
-    counter = parse_counter_offer(counter_raw, ctx) if counter_raw else None
-    node = {
-        "id": f"ch{ch}_s3", "num": "3", "label": "Scene 3", "title": "Action Choices",
-        "isShared3": True, "blocks": blocks, "flaw": None, "choicePrompt": prompt,
-        "options": options, "improv": improv, "counterOffer": counter,
-        "autoNext": None, "onEnter": None,
-    }
+    tail, co_info = split_counter_offer_lines(post)
+    co = None
+    if co_info:
+        mode, kind, extra = co_info
+        co = parse_counter_offer_block(kind, extra, ctx) if mode == "block" else parse_counter_offer_single(kind, extra, ctx)
+    options, improv, post_lines = parse_option_region(tail, ctx)
+    if post_lines:
+        tb, _ = parse_blocks(post_lines, ctx)
+        blocks.extend(tb)
+    node = new_scene(ch, "2", "Scene 2", "Action Choices")
+    node["isShared2"] = True
+    node["blocks"] = blocks
+    node["choicePrompt"] = seg["prompt"]
+    node["options"] = options
+    node["improv"] = improv
+    node["counterOffer"] = co
     return node
 
 
-def parse_ring_segment(seg):
-    lines = [l.strip() for l in seg["lines"] if l.strip()]
-    out = {"intro": [], "lines": {}, "override": "", "overrideDc": 14}
-    for s in lines[1:]:
-        if not s or is_sep(s):
-            continue
-        m = re.match(r"^\*\s*If (Green|Blue|Indigo|Violet|Yellow|Red|Orange)\b[^:]*:\s*(.*)$", s)
-        if m:
-            out["lines"][m.group(1)] = m.group(2).strip()
-            continue
-        m = re.match(r"^\*\s*\d+\.\s*Optional Override\s*\(High Composure DC (\d+)\):\s*(.*)$", s)
-        if m:
-            out["overrideDc"] = int(m.group(1))
-            out["override"] = m.group(2).strip()
-            continue
-        if s.startswith("*") and re.match(r"^\*\s*\d+\.", s):
-            continue  # rules 1 & 2 (auto-selection) are encoded in the engine
-        if s.startswith("Determine the chosen ring"):
-            continue
-        out["intro"].append(re.sub(r"^\*\s*", "", s))
-    return out
+# --------------------------------------------------------------------------------------
+# Prologue (Issue 1)
+# --------------------------------------------------------------------------------------
 
-
-def parse_endgames(lines, ctx):
-    """Parse Ch 33 Scene 2 endgame blocks."""
-    options = []
-    cur = None
-
-    def finish():
-        if cur:
-            options.append(cur)
-
-    in_outcome = False
-    for raw in lines:
-        s = raw.strip()
-        if not s or is_sep(s):
-            continue
-        m = re.match(r"^Endgame ([ABC])\s+—\s+(.*?)\s+\(([^()]*)\)\s*$", s)
-        if m:
-            finish()
-            cur = {"n": len(options) + 1, "letter": m.group(1), "ending": m.group(2).strip(),
-                   "label": f"Endgame {m.group(1)} — {m.group(2).strip()}", "desc": m.group(3).strip(),
-                   "requirement": "", "check": None, "kind": "endgame", "success": None, "fail": None}
-            in_outcome = False
-            continue
-        if cur is None:
-            warn(f"[{ctx}] endgame stray line: {s[:100]}")
-            continue
-        m = re.match(r"^Requirement:\s*(.*)$", s)
-        if m:
-            cur["requirement"] = m.group(1).strip()
-            continue
-        m = re.match(r"^\*\s*Action\s*\(([^()]*)\):\s*(.*)$", s)
-        if m:
-            cur["check"] = parse_check(m.group(1))
-            if cur["check"] is None:
-                warn(f"[{ctx}] endgame action without check: {m.group(1)}")
-            cur["desc"] = m.group(2).strip()
-            continue
-        if re.match(r"^\*\s*Outcome:\s*$", s):
-            in_outcome = True
-            continue
-        m = re.match(r"^\s+\*\s+(.*)$", raw)
-        if m and in_outcome:
-            sub = m.group(1).strip()
-            ms = re.match(r"^Success:\s*(.*)$", sub)
-            if ms:
-                cur.setdefault("outcomeBlocks", [])
-                cur["outcomeBlocks"].append({"t": "text", "kind": "success", "text": ms.group(1).strip()})
-                continue
-            me = re.match(r"^Epilogue Cut:\s*(.*)$", sub)
-            if me:
-                cur.setdefault("outcomeBlocks", [])
-                cur["outcomeBlocks"].append({"t": "text", "kind": "epilogue", "text": me.group(1).strip()})
-                continue
-            md = re.match(r"^([^:]{2,40}):\s*(.*)$", sub)
-            if md:
-                dirn, text = split_dir(md.group(2))
-                slug, code, base = speaker_info(md.group(1))
-                cur.setdefault("outcomeBlocks", [])
-                cur["outcomeBlocks"].append(say_block(md.group(1).strip(), slug, code, dirn, text))
-                continue
-            cur.setdefault("outcomeBlocks", [])
-            cur["outcomeBlocks"].append({"t": "text", "text": sub})
-            continue
-        warn(f"[{ctx}] endgame unparsed line: {s[:110]}")
-    finish()
-    for o in options:
-        o["success"] = {"text": "", "fx": {}, "next": "__ledger__"}
-        o["fail"] = None
-    return options
-
-
-def split_scene_segments(body):
-    segs = []
-    cur = None
+def parse_prologues(body):
+    # locate Path headings
+    paths = []
+    cur_path = None
+    cur_scene = None
+    intro = []
     for raw in body:
         s = raw.strip()
-        m = re.match(r"^Scene\s+(\d+[AB]?)\s+—\s+(.+)$", raw)
+        if not s or is_sep(s):
+            continue
+        m = re.match(r'^Path\s+([ABC])\s+—\s+(Alien Relic|Lab Accident|Metagene):\s*"(.*)"\s*$', s)
         if m:
-            cur = {"kind": "scene", "num": m.group(1), "title": m.group(2).strip(), "lines": []}
-            segs.append(cur)
+            cur_path = {"origin": m.group(2), "title": m.group(3).strip(), "scenes": []}
+            paths.append(cur_path)
+            cur_scene = None
             continue
-        if re.match(r"^Shared Scene 3 Action Choices\b", raw):
-            cur = {"kind": "shared3", "lines": [raw]}
-            segs.append(cur)
+        m = re.match(r"^Scene\s+(\d+[AB]?)\s+—\s+(.+)$", s)
+        if m and cur_path is not None:
+            cur_scene = {"num": m.group(1), "title": m.group(2).strip(), "lines": []}
+            cur_path["scenes"].append(cur_scene)
             continue
-        if raw.startswith("THE RING SELECTION"):
-            cur = {"kind": "ring", "lines": [raw]}
-            segs.append(cur)
+        if cur_path is None:
+            intro.append(raw)
+            continue
+        if cur_scene is not None:
+            cur_scene["lines"].append(raw)
+    prologues = []
+    for pi, path in enumerate(paths):
+        origin = path["origin"]
+        pr_id, flag = ORIGIN_MAP[origin]
+        scenes = {}
+        for seg in path["scenes"]:
+            num = seg["num"]
+            sid = f"{pr_id}_{num}"
+            node = parse_scene_segment(pr_id, seg, f"{pr_id} s{num}", sid=sid,
+                                       label=f"Scene {num}", num=num, title=seg["title"])
+            # scene labels: origin prologue
+            node["label"] = f"Scene {num}"
+            scenes[sid] = node
+        # resolve next pointers between prologue scenes
+        nums = [s["num"] for s in path["scenes"]]
+        for idx, num in enumerate(nums):
+            sid = f"{pr_id}_{num}"
+            node = scenes[sid]
+            nxt = f"{pr_id}_{nums[idx + 1]}" if idx + 1 < len(nums) else "ch2_s1"
+            for o in node.get("options", []):
+                for kind in ("success", "fail"):
+                    oc = o.get(kind)
+                    if oc:
+                        oc["next"] = nxt
+                if o.get("check") and not o.get("fail"):
+                    o["fail"] = None
+            if node.get("improv"):
+                node["improv"]["next"] = nxt
+            if not node["options"]:
+                node["autoNext"] = nxt
+        prologues.append({
+            "id": pr_id, "origin": origin, "originFlag": flag, "title": path["title"],
+            "start": f"{pr_id}_1", "scenes": scenes,
+        })
+    return prologues
+
+
+# --------------------------------------------------------------------------------------
+# Issue 99 endgames + Issue 100 epilogue
+# --------------------------------------------------------------------------------------
+
+ENDING_NAMES = {"A": "THE PARAGON", "B": "THE WILDCARD", "C": "THE THREAT"}
+
+
+def parse_endgames(lines1, ctx):
+    """Parse Issue 99 Scene 1 options into the three endgame objects."""
+    endgames = []
+    improv = None
+    raw_opts = []
+    cur = None
+    for raw in lines1:
+        m = re.match(r"^\s*(\d+)\.\s+(.*)$", raw)
+        if m:
+            cur = [int(m.group(1)), m.group(2).strip()]
+            raw_opts.append(cur)
+        elif cur is not None and raw.startswith(" "):
+            cur.append(raw.strip())
+    for n, body in raw_opts:
+        if body.lower().startswith("table-talk"):
+            improv = parse_improv_line(body, ctx)
+            continue
+        m = re.match(r"^The\s+(Paragon|Wildcard|Threat)\s+Choice\s+—\s+(.*?)\s+\(([^()]*DC\s*\d+[^()]*)\)\s+—\s+(.*)$", body)
+        if not m:
+            warn(f"[{ctx}] unparsable endgame option: {body[:100]}")
+            continue
+        letter = {"Paragon": "A", "Wildcard": "B", "Threat": "C"}[m.group(1)]
+        ending = ENDING_NAMES[letter]
+        sub = m.group(2).strip()
+        check = parse_check(m.group(3))
+        rest = m.group(4).strip()
+        fx = parse_fx(rest)
+        desc = strip_mech(rest)
+        endgames.append({
+            "n": len(endgames) + 1, "letter": letter, "ending": ending,
+            "label": f"Endgame {letter} — {ending} · {sub}",
+            "desc": fix_case(desc),
+            "check": check, "kind": "endgame",
+            "success": {"fx": fx, "next": "ch99_s2"},
+            "fail": None, "outcomeBlocks": [],
+        })
+    return endgames, improv
+
+
+def parse_epilogue_endings(lines100, ctx):
+    endings = {}
+    cur = None
+    for raw in lines100:
+        s = raw.strip()
+        if not s or is_sep(s):
+            continue
+        m = re.match(r'^Ending\s+([ABC])\s+—\s+(THE PARAGON|THE WILDCARD|THE THREAT)\s+\(If endgame\s*=\s*"\w+"\)\s*$', s)
+        if m:
+            cur = {"letter": m.group(1), "ending": m.group(2), "lines": []}
+            endings[m.group(2)] = cur
+            continue
+        if re.match(r"^Campaign Complete\b", s):
+            cur = None
             continue
         if cur is not None:
             cur["lines"].append(raw)
-    return segs
+    out = {}
+    for name, e in endings.items():
+        blocks = []
+        for raw in e["lines"]:
+            s = raw.strip()
+            if not s or is_sep(s):
+                continue
+            m = re.match(r"^\(Closing Caption:\s*(.*)\)\s*$", s)
+            if m:
+                blocks.append({"t": "text", "kind": "epilogue", "text": "Closing Caption: " + m.group(1).strip()})
+                continue
+            parsed = parse_say_line(raw, ctx)
+            if parsed:
+                blk, _ = parsed
+                blocks.append(blk)
+                continue
+            blocks.append({"t": "text", "text": s})
+        out[name] = blocks
+    return out
 
 
-def locate_section(lines, sec, ch):
-    pat = re.compile(r"^%d\.\s+Playable Script: Chapter %d\s+—\s+(.*)$" % (sec, ch))
-    for i, l in enumerate(lines):
-        m = pat.match(l.strip())
-        if m:
-            end = len(lines)
-            for j in range(i + 1, len(lines)):
-                t = lines[j].strip()
-                if re.match(r"^\d{1,2}\.\s+\S", t) and len(t) < 130:
-                    end = j
-                    break
-            if end == len(lines):
-                # make sure we did not swallow a later chapter heading
-                pass
-            return i, end, m.group(1).strip()
+# --------------------------------------------------------------------------------------
+# Chapter parsing
+# --------------------------------------------------------------------------------------
+
+def parse_heading(rest):
+    rest = rest.strip()
+    m = re.match(r"^(.*?)\s+\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$", rest)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return rest, ""
+
+
+def resolve_target(ch, tok, present):
+    """Map a Scene token (e.g. '2A') to an existing scene id in this chapter."""
+    if not tok:
+        return None
+    tok = str(tok)
+    cand = [tok] + (["2"] if tok in ("2A", "2B") else [])
+    for t in cand:
+        sid = scene_key(ch, t)
+        if t in present or sid in present:
+            return sid
     return None
 
 
-def clean_body_for_chapter(lines, ch, sec, raw_bodies):
-    i, end, heading = locate_section(lines, sec, ch)
-    body = list(lines[i + 1:end])
-    if ch == 25:
-        cut = None
-        for k, l in enumerate(body):
-            if "Chapter 26: Hostile Takeover" in l:
-                cut = k
-                break
-        if cut is None:
-            warn("ch25: could not find its Chapter 26 cut line")
-        else:
-            body = body[:cut + 1]
-    if ch == 26:
-        cut = None
-        for k, l in enumerate(body):
-            if "Chapter 27: Broken Signal" in l:
-                cut = k
-                break
-        if cut is None:
-            warn("ch26: could not find its Chapter 27 cut line")
-        else:
-            body = body[:cut + 1]
-    if ch == 24:
-        s36 = raw_bodies.get(36, [])
-        k0 = None
-        for k, l in enumerate(s36):
-            if "The command pod vents a blinding yellow shockwave" in l:
-                k0 = k
-                break
-        if k0 is None:
-            warn("ch24: could not find misplaced tail in Section 36")
-        else:
-            tail = list(s36[k0:])
-            # keep only through the final cut line
-            for k, l in enumerate(tail):
-                if "Chapter 25: The Quiet Deck" in l:
-                    tail = tail[:k + 1]
-                    break
-            if tail and not tail[0].startswith(" "):
-                tail[0] = "   " + tail[0]
-            body = body + [""] + tail
-    return body, heading
+def default_next(ch, num, present):
+    s = lambda n: scene_key(ch, n)
+    if num == "1":
+        return s("2") if "2" in present else None
+    if num in ("2A", "2B"):
+        return s("2") if "2" in present else (s("3") if "3" in present else None)
+    if num == "2":
+        return s("3") if "3" in present else "__next__"
+    if num == "3":
+        return "__next__"
+    return None
 
 
-def parse_chapter(ch, lines, raw_bodies, sections_by_num):
-    sec = CHAPTER_SECTIONS[ch]
-    body, heading = clean_body_for_chapter(lines, ch, sec, raw_bodies)
-    if not heading.startswith(CHAPTER_TITLES[ch]):
-        warn(f"ch{ch}: heading mismatch: '{heading}' vs expected '{CHAPTER_TITLES[ch]}'")
-    m = re.match(r"^(.*?)\s+\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$", heading)
-    if m:
-        title, place = m.group(1).strip(), m.group(2).strip()
-    else:
-        title, place = heading.strip(), ""
-    segs = split_scene_segments(body)
-    scene_segs = [s for s in segs if s["kind"] == "scene"]
-    present = set(s["num"] for s in scene_segs)
-    shared3_seg = next((s for s in segs if s["kind"] == "shared3"), None)
-    has_shared3 = shared3_seg is not None
+RING_DATA = {
+    "intro": [
+        "The silver Oa cylinder spins loud on the Coast City runway, its light peeling away from green into every color your pulse has ever carried.",
+        "Green Lantern's scanner snaps toward a single dominant band. The ring is already moving before you can name it.",
+    ],
+    "lines": {
+        "Green": "Emerald light snaps around your knuckles—hard, steady, zero doubt. \"You have the ability to overcome great fear.\"",
+        "Blue": "Calm sapphire radiance washes across the tarmac, steadying every heartbeat in earshot. \"All will be well.\"",
+        "Indigo": "Violet-indigo warmth locks gently around your hand, turning the Sinestro interference back into sudden weight.",
+        "Violet": "Crisp rose-violet light flares straight from your pulse, sealing a protective dome over Lantern and the runway.",
+        "Yellow": "Sharp amber-gold light cracks around your fist, reflecting the Sinestro Corps' own terror straight back at them.",
+        "Red": "Blinding crimson fire erupts up your forearm, burning clean through the jammed frequency in raw fury.",
+        "Orange": "Hunger-bright amber locks tight, pulling the cylinder's loose energy straight into your construct.",
+    },
+    "override": "Reject the ring's emotional urge mid-lock to force a rare Green Willpower Override.",
+    "overrideDc": 14,
+}
+
+
+def parse_chapter(num, section, heading_rest, body):
+    title, place = parse_heading(heading_rest)
+    ctx = f"issue{num}"
+
+    summary, segs = split_scenes(body)
+    summary_text = " ".join(s.strip() for s in summary if s.strip() and not is_sep(s))
+
     scenes = {}
-    ring = None
+    present = set(s["num"] for s in segs if s["kind"] == "scene")
+    if any(s["kind"] == "shared2" for s in segs):
+        present.add("2")  # shared Scene 2 action choices (issues 3-11)
+
+    if num == ENDGAME_ISSUE:
+        # Issue 99: Scene 1 hosts the three endgames; Scene 2 is the closing flash
+        seg1 = next(s for s in segs if s["num"] == "1")
+        seg2 = next(s for s in segs if s["num"] == "2")
+        n1 = parse_scene_segment(num, seg1, f"{ctx} s1")
+        # replace options with endgames
+        lines1 = seg1["lines"]
+        ci = next(i for i, l in enumerate(lines1) if l.strip().startswith("Choice"))
+        post = lines1[ci + 1:]
+        endgames, improv = parse_endgames(post, f"{ctx} s1")
+        n1["options"] = []
+        n1["endgames"] = endgames
+        n1["improv"] = improv
+        if improv:
+            improv["next"] = None
+        n2 = parse_scene_segment(num, seg2, f"{ctx} s2")
+        n2["autoNext"] = "__next__"
+        scenes[n1["id"]] = n1
+        scenes[n2["id"]] = n2
+        chap = {
+            "id": f"ch{num}", "num": num, "section": section, "title": title, "place": place,
+            "subtitle": heading_rest, "summary": summary_text, "start": f"ch{num}_s1",
+            "scenes": scenes, "next": None,
+        }
+        return chap, endgames
 
     for seg in segs:
         if seg["kind"] == "scene":
-            node = parse_scene_segment(ch, seg, present, has_shared3)
+            node = parse_scene_segment(num, seg, f"{ctx} s{seg['num']}")
             scenes[node["id"]] = node
-        elif seg["kind"] == "shared3":
-            node = parse_shared_scene(ch, seg, present)
+        elif seg["kind"] == "shared2":
+            node = parse_shared2(num, seg, f"{ctx} shared2")
             scenes[node["id"]] = node
-        elif seg["kind"] == "ring":
-            ring = parse_ring_segment(seg)
 
-    # Resolve next targets for every outcome in every scene
+    # Issues whose Scene 1 is a talk/dialogue lane with no written Fail bullet still branch to
+    # Scene 2B on a rough roll: synthesize that fail route so the 2B ("Rough Scene 1") scene is reachable.
+    if "2a" in present or "2A" in present:
+        if "2b" in present or "2B" in present:
+            s1 = scenes.get(scene_key(num, "1"))
+            if s1:
+                tgt_b = scene_key(num, "2b") if "2b" in present else scene_key(num, "2B")
+                for o in s1.get("options", []):
+                    if o.get("check") and not o.get("fail"):
+                        o["fail"] = {"text": "The reply lands flat—you push too hard and the approach turns rough (Scene 2B).",
+                                     "fx": {}, "next": tgt_b}
+
+    # resolve next pointers
     for sid, node in scenes.items():
-        num = node["num"]
-        is_shared = node.get("isShared3", False)
+        numtok = node["num"]
+        is_shared2 = node.get("isShared2", False)
         for o in node.get("options", []):
             for kind in ("success", "fail"):
-                outc = o.get(kind)
-                if not outc:
+                oc = o.get(kind)
+                if not oc:
                     continue
-                outc_next = resolve_outcome_next(ch, num, kind, outc, present, has_shared3, f"ch{ch} {sid}")
-                outc["next"] = outc_next
-            if not o.get("fail") and o.get("check"):
-                # checked Scene 1-style options without an explicit fail branch: outcome happens either way
-                pass
+                tok = oc.pop("unlock", None)
+                tgt = resolve_target(num, tok, present) if tok else None
+                if tgt is None:
+                    if numtok == "1" and kind == "fail" and ("2B" in present or "2b" in present):
+                        tgt = scene_key(num, "2b") if "2b" in present else scene_key(num, "2B") if "2B" in present else None
+                    if tgt is None:
+                        tgt = default_next(num, numtok, present)
+                oc["next"] = tgt
         if node.get("improv"):
-            node["improv"]["next"] = default_next(ch, num, "success", present, has_shared3) if not is_shared else scene_key(ch, "4")
-        if not node["options"] and not node.get("endgames") and not node.get("isShared3"):
-            node["autoNext"] = default_next(ch, num, "success", present, has_shared3)
+            tok = node["improv"].pop("unlock", None)
+            tgt = resolve_target(num, tok, present) if tok else None
+            if tgt is None:
+                tgt = default_next(num, numtok, present)
+                if is_shared2 and "3" in present:
+                    tgt = scene_key(num, "3")
+            node["improv"]["next"] = tgt
+        if not node["options"] and not node.get("isShared2"):
+            node["autoNext"] = default_next(num, numtok, present)
 
-    # autoNext for branch scenes with shared3
-    for num in ("3A", "3B"):
-        sid = scene_key(ch, num)
-        if sid in scenes and not scenes[sid]["options"]:
-            scenes[sid]["autoNext"] = scene_key(ch, "3") if has_shared3 else scene_key(ch, "4")
+    # ring lock on Issue 49 Scene 2
+    if num == RING_ISSUE and "ch49_s2" in scenes:
+        scenes["ch49_s2"]["ring"] = RING_DATA
 
-    # Ch 5 style: Scene 3 options should fall through to Scene 4
-    # Ch 7 3A/3B: 3B has a Choice; its outcomes default to Scene 4 via default_next
-
-    start = scene_key(ch, "1")
-    if start not in scenes:
-        warn(f"ch{ch}: missing Scene 1")
+    # tier milestones
+    if num in TIER_AT and f"ch{num}_s1" in scenes:
+        scenes[f"ch{num}_s1"]["onEnter"] = {"tier": TIER_AT[num]}
 
     chap = {
-        "id": f"ch{ch}", "num": ch, "section": sec, "title": title, "place": place,
-        "subtitle": heading, "start": start, "scenes": scenes,
+        "id": f"ch{num}", "num": num, "section": section, "title": title, "place": place,
+        "subtitle": heading_rest, "summary": summary_text, "start": f"ch{num}_s1",
+        "scenes": scenes, "next": None,
     }
-    if ring:
-        chap["ring"] = ring
-    if ch == 23 and ring and "ch23_s3" in scenes:
-        scenes["ch23_s3"]["ring"] = ring
-    # milestones onEnter
-    if ch == 7:
-        for k in ("ch7_s3a", "ch7_s3b"):
-            if k in scenes:
-                scenes[k]["onEnter"] = {"tier": 2}
-    if ch == 31 and "ch31_s1" in scenes:
-        scenes["ch31_s1"]["onEnter"] = {"tier": 5}
-    return chap
+    return chap, None
+
+
+# --------------------------------------------------------------------------------------
+# FLAG_META generation
+# --------------------------------------------------------------------------------------
+
+def short_label(text, fallback, limit=64):
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    t = t.strip('"\' ')
+    if not t:
+        return fallback
+    # first sentence / clause
+    parts = re.split(r"(?<=[.!?])\s+", t)
+    lab = parts[0] if parts else t
+    lab = lab[:limit].rstrip(" ,;—-")
+    if len(lab) == limit and len(t) > limit:
+        lab = lab.rsplit(" ", 1)[0] + "…"
+    return lab or fallback
+
+
+def humanize_flag(name):
+    s = re.sub(r"^ch\d+_", "", name)
+    return s.replace("_", " ").capitalize()
+
+
+def build_flag_meta(prologues, chapters):
+    meta = {}
+    order = []
+
+    def add(key, kind, ch, label):
+        full = "secrets." + key if kind == "secret" else key
+        if full in meta:
+            return
+        meta[full] = {"kind": kind, "ch": ch, "label": label}
+        order.append(full)
+
+    def handle_fx(fx, kind, ch, label_hint, fallback):
+        if not fx:
+            return
+        for k in (fx.get("secrets") or {}):
+            add(k, "secret", ch, "Hid the jammer power-flicker from the official report" if k == "ch3_hid_flicker" else fallback)
+        for k in (fx.get("flags") or {}):
+            if k in STATE_FLAGS or k == "origin":
+                continue
+            lab = short_label(label_hint, fallback)
+            if re.match(r"^let the roll stand\.?$", lab, re.I):
+                lab = humanize_flag(k)
+            add(k, kind, ch, lab)
+
+    all_chaps = []
+    for pr in prologues:
+        for sid, sc in pr["scenes"].items():
+            all_chaps.append((1, sc))
+    for ch in chapters:
+        for sid, sc in ch["scenes"].items():
+            all_chaps.append((ch["num"], sc))
+
+    for chnum, sc in all_chaps:
+        for o in sc.get("options", []) + sc.get("endgames", []):
+            for kind in ("success", "fail"):
+                oc = o.get(kind)
+                if not oc:
+                    continue
+                fxk = "intel"
+                hint = oc.get("text") or o.get("desc") or o.get("label")
+                handle_fx(oc.get("fx"), fxk, chnum, hint, o.get("label", ""))
+        co = sc.get("counterOffer")
+        if co:
+            for nm, kind in (("stand", "casualty"), ("save", "intel")):
+                oc = co.get(nm)
+                if not oc:
+                    continue
+                hint = oc.get("text") or f"{co.get('kind')} counter-offer consequence"
+                handle_fx(oc.get("fx"), kind, chnum, hint, f"{co.get('kind')} counter-offer")
+    return meta
 
 
 # --------------------------------------------------------------------------------------
@@ -1453,124 +1670,208 @@ def parse_chapter(ch, lines, raw_bodies, sections_by_num):
 
 def main():
     lines = load_lines()
-    # raw section bodies (doc order) for defect repair
-    raw_bodies = {}
+    # locate issue sections
+    issue_re = re.compile(r"^(\d+)\.\s*Playable Script:\s*Issue\s+(\d+)\s*[—–-]\s*(.*)$")
+    marks = []
     for i, l in enumerate(lines):
-        t = l.strip()
-        m = re.match(r"^(\d{1,2})\.\s+\S", t)
-        if m and len(t) < 130:
-            sec = int(m.group(1))
-            if sec in raw_bodies:
-                continue
-            end = len(lines)
-            for j in range(i + 1, len(lines)):
-                tt = lines[j].strip()
-                if re.match(r"^\d{1,2}\.\s+\S", tt) and len(tt) < 130:
-                    end = j
-                    break
-            raw_bodies[sec] = lines[i + 1:end]
+        m = issue_re.match(l.strip())
+        if m:
+            marks.append((i, int(m.group(1)), int(m.group(2)), m.group(3).strip()))
+    found = {m[2] for m in marks}
+    missing = [n for n in range(1, TOTAL_ISSUES + 1) if n not in found]
+    if missing:
+        warn(f"Missing issue sections: {missing}")
+
+    bodies = {}
+    for j, (i, sec, num, rest) in enumerate(marks):
+        end = marks[j + 1][0] if j + 1 < len(marks) else len(lines)
+        bodies[num] = list(lines[i + 1:end])
+
+    # Issue 1 -> prologues
+    prologues = parse_prologues(bodies.get(1, [])) if 1 in bodies else []
+    if len(prologues) != 3:
+        warn(f"Expected 3 origin prologues, built {len(prologues)}")
 
     chapters = []
-    for ch in range(1, 34):
-        chapters.append(parse_chapter(ch, lines, raw_bodies, None))
+    endgames99 = None
+    for sec, num, rest in [(m[1], m[2], m[3]) for m in marks]:
+        if num == 1 or num == EPILOGUE_ISSUE:
+            continue
+        chap, eg = parse_chapter(num, sec, rest, bodies[num])
+        if eg is not None:
+            endgames99 = eg
+        chapters.append(chap)
 
-    # Attach chapter-level next links
+    chapters.sort(key=lambda c: c["num"])
+
+    # Issue 100 epilogue endings -> endgame outcomeBlocks
+    endings = parse_epilogue_endings(bodies.get(EPILOGUE_ISSUE, []), "issue100")
+    if endgames99:
+        for e in endgames99:
+            e["outcomeBlocks"] = endings.get(e["ending"], [])
+            if not e["outcomeBlocks"]:
+                warn(f"No epilogue blocks found for {e['ending']}")
+
+    # Issue 100 chapter (final ledger)
+    ep_mark = next((m for m in marks if m[2] == EPILOGUE_ISSUE), None)
+    ledger_title, _ = parse_heading(ep_mark[3]) if ep_mark else ("Epilogue: The Three Endgames", "")
+    ch100 = {
+        "id": "ch100", "num": 100, "section": ep_mark[1] if ep_mark else 104, "title": ledger_title, "place": "",
+        "subtitle": "Epilogue: The Three Endgames",
+        "summary": "Series finale. Three distinct closing sequences determined by your final choice in Issue 99 and your cumulative meters across all 100 issues.",
+        "start": LEDGER_SCENE,
+        "scenes": {
+            LEDGER_SCENE: {
+                "id": LEDGER_SCENE, "num": "1", "label": "Epilogue", "title": "The Three Endgames",
+                "blocks": [], "flaw": None, "choicePrompt": None, "options": [], "improv": None,
+                "counterOffer": None, "autoNext": None, "onEnter": None, "ledger": True,
+            }
+        },
+        "next": "__ledger__",
+    }
+    chapters.append(ch100)
+    chapters.sort(key=lambda c: c["num"])
+
+    # Attach chapter-level next links (2 -> 3 ... -> 100 -> __ledger__)
     for idx, chap in enumerate(chapters):
         chap["next"] = chapters[idx + 1]["start"] if idx + 1 < len(chapters) else "__ledger__"
 
+    # ---- validation / repair of next pointers ----
+    ids = set()
+    for ch in chapters:
+        for sid, sc in ch["scenes"].items():
+            ids.add(sid)
+    for pr in prologues:
+        for sid in pr["scenes"]:
+            ids.add(sid)
+
+    def check_target(tgt, where, chnum):
+        if not tgt:
+            warn(f"{where}: missing next target")
+            return
+        if tgt in ("__next__", "__ledger__"):
+            return
+        if tgt not in ids:
+            warn(f"{where}: missing target {tgt}")
+            return
+        m = re.match(r"ch(\d+)_", tgt)
+        if m:
+            tnum = int(m.group(1))
+            if tnum != chnum and tnum != chnum + 1:
+                warn(f"{where}: non-sequential jump issue {chnum} -> {tnum} ({tgt})")
+
+    for ch in chapters:
+        for sid, sc in ch["scenes"].items():
+            if sc.get("autoNext"):
+                check_target(sc["autoNext"], f"{sid} autoNext", ch["num"])
+            for o in sc.get("options", []):
+                if not o.get("label"):
+                    warn(f"{sid}: option missing label")
+                for kind in ("success", "fail"):
+                    oc = o.get(kind)
+                    if kind == "fail" and oc is None:
+                        continue
+                    if not oc:
+                        warn(f"{sid} option {o.get('label')}: missing {kind}")
+                        continue
+                    if "next" not in oc or oc.get("next") is None:
+                        # fall back to the other outcome or default next
+                        other = o.get("success") if kind == "fail" else None
+                        oc["next"] = (other or {}).get("next") or sc.get("autoNext") or default_next(ch["num"], sc["num"], set(s["num"] for s in ch["scenes"].values()))
+                        if oc["next"] is None:
+                            warn(f"{sid} option {o.get('label')} {kind}: no next")
+                    check_target(oc.get("next"), f"{sid} opt {o.get('label')} {kind}", ch["num"])
+                if o.get("fail") and o["fail"].get("offer") and not sc.get("counterOffer"):
+                    warn(f"{sid} option {o.get('label')}: fail offer:true but scene has no counterOffer")
+                if o.get("check"):
+                    cs = json.dumps(o["check"])
+                    if '"dc"' not in cs:
+                        warn(f"{sid} option {o.get('label')}: malformed check")
+            if sc.get("improv"):
+                if "next" not in sc["improv"] or not sc["improv"]["next"]:
+                    sc["improv"]["next"] = default_next(ch["num"], sc["num"], set(s["num"] for s in ch["scenes"].values()))
+                check_target(sc["improv"].get("next"), f"{sid} improv", ch["num"])
+            if sc.get("counterOffer"):
+                co = sc["counterOffer"]
+                if not co.get("kind") or not co.get("save") or not co.get("stand"):
+                    warn(f"{sid}: incomplete counterOffer {co.get('kind')}")
+                triggers = [o for o in sc.get("options", []) if o.get("fail") and o["fail"].get("offer")]
+                if not triggers:
+                    warn(f"{sid}: counterOffer exists but no fail has offer:true")
+            if sc.get("endgames"):
+                for e in sc["endgames"]:
+                    if not e.get("outcomeBlocks"):
+                        warn(f"{sid}: endgame {e.get('ending')} missing outcomeBlocks")
+                    check_target(e["success"].get("next") or "__ledger__", f"{sid} endgame {e.get('ending')}", ch["num"])
+            has_opts = bool(sc.get("options") or sc.get("endgames"))
+            if not has_opts and not sc.get("autoNext") and not sc.get("ledger"):
+                warn(f"{sid}: dead-end scene (no options, no autoNext)")
+            if has_opts and sc.get("autoNext"):
+                warn(f"{sid}: has both options and autoNext")
+            if sc.get("ledger") and has_opts:
+                warn(f"{sid}: ledger scene should not have options")
+
+    # ---- write data files ----
     os.makedirs(OUT_DIR, exist_ok=True)
-    # clean old generated data files (keep prologues.js)
     for fn in os.listdir(OUT_DIR):
         if fn.startswith("ch") and fn.endswith(".js"):
             os.remove(os.path.join(OUT_DIR, fn))
 
-    for a, b in CHUNKS:
+    # prologues.js
+    with open(os.path.join(OUT_DIR, "prologues.js"), "w", encoding="utf-8") as f:
+        f.write("/* Generated by tools/build_campaign.py from design-doc.txt (Issue 1: First Spark). Do not edit by hand. */\n")
+        f.write("(window.WP_DATA = window.WP_DATA || { chapters: [], prologues: [] }).prologues.push.apply(window.WP_DATA.prologues, ")
+        json.dump(prologues, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(");\n")
+
+    # chapter chunks (five issues per file)
+    chunks = []
+    start = FIRST_CHAPTER
+    while start <= TOTAL_ISSUES:
+        end = min(start + 4, TOTAL_ISSUES)
+        chunks.append((start, end))
+        start = end + 1
+    for a, b in chunks:
         chunk = [c for c in chapters if a <= c["num"] <= b]
         fname = os.path.join(OUT_DIR, f"ch{a:02d}_{b:02d}.js")
         with open(fname, "w", encoding="utf-8") as f:
             f.write("/* Generated by tools/build_campaign.py from design-doc.txt. Do not edit by hand. */\n")
-            f.write("(window.WP_DATA = window.WP_DATA || { chapters: [], prologues: [] }).chapters.push(")
+            f.write("(window.WP_DATA = window.WP_DATA || { chapters: [], prologues: [] }).chapters.push.apply(window.WP_DATA.chapters, ")
             json.dump(chunk, f, ensure_ascii=False, separators=(",", ":"))
             f.write(");\n")
 
-    # quick stats
+    # flags.js
+    flag_meta = build_flag_meta(prologues, chapters)
+    with open(os.path.join(OUT_DIR, "flags.js"), "w", encoding="utf-8") as f:
+        f.write("/* Generated by tools/build_campaign.py from design-doc.txt. Do not edit by hand. */\n")
+        f.write("window.WP_FLAGS = ")
+        json.dump(flag_meta, f, ensure_ascii=False, indent=1)
+        f.write(";\n")
+
+    # ---- stats & report ----
     stats = {
+        "prologues": len(prologues),
         "chapters": len(chapters),
-        "scenes": sum(len(c["scenes"]) for c in chapters),
-        "options": sum(len(s.get("options", [])) for c in chapters for s in c["scenes"].values()),
-        "improv": sum(1 for c in chapters for s in c["scenes"].values() if s.get("improv")),
-        "flaws": sum(1 for c in chapters for s in c["scenes"].values() if s.get("flaw")),
-        "offers": sum(1 for c in chapters for s in c["scenes"].values() if s.get("counterOffer")),
+        "scenes": sum(len(p["scenes"]) for p in prologues) + sum(len(c["scenes"]) for c in chapters),
+        "options": sum(len(s.get("options", [])) for p in prologues for s in p["scenes"].values()) +
+                   sum(len(s.get("options", [])) for c in chapters for s in c["scenes"].values()),
+        "improv": sum(1 for p in prologues for s in p["scenes"].values() if s.get("improv")) +
+                  sum(1 for c in chapters for s in c["scenes"].values() if s.get("improv")),
+        "flaws": sum(1 for p in prologues for s in p["scenes"].values() if s.get("flaw")) +
+                 sum(1 for c in chapters for s in c["scenes"].values() if s.get("flaw")),
+        "offers": sum(1 for p in prologues for s in p["scenes"].values() if s.get("counterOffer")) +
+                  sum(1 for c in chapters for s in c["scenes"].values() if s.get("counterOffer")),
         "endgames": sum(len(s.get("endgames", [])) for c in chapters for s in c["scenes"].values()),
+        "flags_meta": len(flag_meta),
     }
-
-    written_flags = set()
-    read_flags = set()
-
-    def walk_when(w):
-        for k in ("flag",):
-            if k in w:
-                read_flags.add(w[k])
-        for k in ("secret",):
-            if k in w:
-                read_flags.add("secrets." + w[k])
-        for k in ("anySecrets",):
-            for s in w.get(k, []):
-                read_flags.add("secrets." + s)
-        for k in ("anyFlags",):
-            for s in w.get(k, []):
-                read_flags.add(s)
-
-    def walk_fx(fx):
-        for k in fx.get("flags", {}):
-            written_flags.add(k)
-        for k in fx.get("secrets", {}):
-            written_flags.add("secrets." + k)
-
-    for c in chapters:
-        for s in c["scenes"].values():
-            for b in s["blocks"]:
-                if "when" in b:
-                    walk_when(b["when"])
-                    walk_fx(b.get("fx", {}))
-                if "fx" in b:
-                    walk_fx(b["fx"])
-            if s.get("flaw"):
-                for v in s["flaw"]["variants"].values():
-                    walk_fx(v.get("fx", {}))
-            for o in s.get("options", []) + s.get("endgames", []):
-                for k in ("success", "fail"):
-                    if o.get(k):
-                        walk_fx(o[k].get("fx", {}))
-            if s.get("improv"):
-                walk_fx(s["improv"].get("fx", {}))
-            if s.get("counterOffer"):
-                for k in ("save", "stand"):
-                    if s["counterOffer"].get(k):
-                        walk_fx(s["counterOffer"][k].get("fx", {}))
-        if c.get("ring"):
-            pass
-
-    missing_user_flags = [f for f in USER_FLAGS if f not in written_flags]
-    unknown_written = sorted(f for f in written_flags if f not in USER_FLAGS)
-    unread = sorted(f for f in USER_FLAGS if f not in read_flags)
-
-    rep = []
-    rep.append("=== WATCHTOWER PROTOCOL BUILD REPORT ===")
-    rep.append("Stats: " + json.dumps(stats))
-    rep.append(f"Flags written: {len(written_flags)} | read as conditions: {len(read_flags)}")
-    rep.append(f"User-listed flags: {len(USER_FLAGS)}")
-    rep.append("User flags NOT written anywhere: " + (", ".join(missing_user_flags) if missing_user_flags else "(none)"))
-    rep.append("Flags written but not in user list: " + (", ".join(unknown_written) if unknown_written else "(none)"))
-    rep.append("Flags never read by a conditional: " + (", ".join(unread) if unread else "(none)"))
-    rep.append("")
-    rep.append(f"=== WARNINGS ({len(WARNINGS)}) ===")
-    rep.extend(WARNINGS)
-    rep.append("")
-    rep.append(f"=== FX LEFTOVERS ({len(FX_LEFTOVERS)}) ===")
-    rep.extend(FX_LEFTOVERS)
-
-    print("\n".join(rep))
+    print("=== WATCHTOWER PROTOCOL BUILD REPORT ===")
+    print("Stats: " + json.dumps(stats))
+    print(f"Warnings: {len(WARNINGS)}")
+    for w in WARNINGS[:120]:
+        print("  WARN", w)
+    print(f"FX leftovers: {len(FX_LEFTOVERS)}")
+    for l in FX_LEFTOVERS[:80]:
+        print("  FX", l)
 
 
 if __name__ == "__main__":
