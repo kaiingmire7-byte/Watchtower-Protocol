@@ -966,6 +966,9 @@ def parse_option_region(opt_lines, ctx):
                 cur.setdefault("arch", {}).setdefault(target_key, {})
                 cur["arch"][target_key][ARCH_MAP[ma.group(1)]] = clause
                 continue
+            # endgame requirement line (Issue 99)
+            if cur is not None and re.match(r"^Requirement:", body):
+                continue
             # standalone fx line
             if cur is not None and (body.startswith("(") or re.match(r"^(Sets?|Unlocks?|Grants?|\+|-)\b", body)):
                 cur.setdefault("fx_lines", []).append((in_arch_mode or "success", body))
@@ -1366,7 +1369,13 @@ def parse_endgames(lines1, ctx):
             raw_opts.append(cur)
         elif cur is not None and raw.startswith(" "):
             cur.append(raw.strip())
-    for n, body in raw_opts:
+    for item in raw_opts:
+        n, body = item[0], item[1]
+        req = ""
+        for sub in item[2:]:
+            mr = re.match(r"^\*?\s*Requirement:\s*(.*)$", sub)
+            if mr:
+                req = mr.group(1).strip()
         if body.lower().startswith("table-talk"):
             improv = parse_improv_line(body, ctx)
             continue
@@ -1384,7 +1393,7 @@ def parse_endgames(lines1, ctx):
         endgames.append({
             "n": len(endgames) + 1, "letter": letter, "ending": ending,
             "label": f"Endgame {letter} — {ending} · {sub}",
-            "desc": fix_case(desc),
+            "desc": fix_case(desc), "requirement": req,
             "check": check, "kind": "endgame",
             "success": {"fx": fx, "next": "ch99_s2"},
             "fail": None, "outcomeBlocks": [],

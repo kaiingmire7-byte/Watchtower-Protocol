@@ -194,7 +194,7 @@ Choice — Nobody else is coming. How do you get them down?
    15. Table-Talk / Improv (Spend 1 Surge or Tactics DC 11) — Kick the loose alley mattress/cardboard bales straight beneath the drop zone before climbing up so you have a fallback cushion. (Grants +1 on your Scene 2 exit roll.)
 Scene 2 — The Alley Across the Sirens (9:19 PM)
 Fire trucks swing onto the avenue in flashing red-and-white strobes. Two blocks over inside the quiet alley shadow, Nightwing perches effortlessly on a brick parapet—watching you hide your shaking hands inside your hoodie sleeves.
-Nightwing: "You can stop clenching your fists. Everybody's looking at the fire trucks, not the alley. That was a pretty good catch."
+Nightwing: "You can stop clenching your fists. Everybody's looking at the fire trucks, not the alley. That was a pretty good catch, {hero}."
 Choice — How do you answer him?
    16. Blunt: "I didn't mean to do that. I just didn't want to watch them fall."
    * Nightwing Reply: (softens instantly, nodding once) "Yeah. That's usually how the good ones start. Come on—let's get you off the block before somebody checks the traffic cams." (+10% Nightwing's Bond, +2 Blue)
@@ -215,7 +215,7 @@ ________________
 
 Scene 1 — Coffee & Baseline (Next Evening, 8:40 PM)
 Nightwing's Safe-House Loft, Blüdhaven — 8:40 PM. Rain tapping high industrial glass. A single warm amber floor lamp lights a milk crate holding two chipped mugs of coffee, a spare pair of black tactical boots, and a sleek matte-gray diagnostic tablet humming low on the counter. Dick Grayson sits backward on a wooden chair, unlacing his boots with easy, unhurried warmth.
-Nightwing: "Okay—you survived night one without passing out on my couch. Progress. Before we even think about taking you back outside, Bruce wants a baseline scan on your output. Totally optional to smile for the tablet."
+Nightwing: "Okay, {hero}—you survived night one without passing out on my couch. Progress. Before we even think about taking you back outside, Bruce wants a baseline scan on your output. Totally optional to smile for the tablet."
    * [If Origin = Alien Relic]: (Dick nods briefly toward your chest.) "Hardware quiet today? It stopped pinging the harbor scanner around three in the morning, which is a good sign."
    * [If Origin = Lab Accident]: "I pulled your old annex badge off the grid and wiped the shift log. You're officially a ghost in their system."
    * [If Origin = Metagene]: "Still zero tech signature on Bruce's passive sweep. Means you're flying pure instinct—which makes tonight's drill way more interesting."
@@ -266,7 +266,7 @@ Nightwing: "Before you step back onto a roof, pick what you want people to call 
    * (Locks player's custom Hero Name / Callsign and Suit Accent Color onto the Character Sheet.)
 (Suddenly the diagnostic tablet on the counter flashes sharp blue—cutting straight through the quiet loft with a raw, unscheduled Eastside Pharmacy Dispatch Alert.)
 Batman (Comm — first time live in the loft): "Encrypted jammer just tripped off a corner store three blocks east. Street crew shouldn't have that hardware. Dick—take him out on a live sweep. Keep the clerk breathing."
-Nightwing: (grabs his escrima sticks with an easy grin) "Well. So much for a quiet week. Ready for your real first night out?"
+Nightwing: (grabs his escrima sticks with an easy grin) "Well. So much for a quiet week. Ready for your real first night out, {hero}?"
 (Cut to: a flickering neon pharmacy sign buzzing in cold rain — Issue 3: First Night Out.)
 
 7. Playable Script: Issue 3 — First Night Out (Blüdhaven)
@@ -276,7 +276,7 @@ ________________
 
 Scene 1 — Eastside Awning (10:02 PM)
 Eastside Corner Store / Pharmacy, Blüdhaven — 10:02 PM. Cold drizzle turning the neon "OPEN" sign into a bleeding crimson smear across the wet asphalt. Through the fogged front glass: three guys in dark hoodies, one terrified clerk behind the register with both hands up, and a beat-up dark sedan idling double-parked outside with its headlights killed. Nightwing crouches beside you on the wet metal awning.
-Nightwing: (easy, quiet—zero lecture energy) "First rule of a live call isn't winning the fight. It's making sure the guy behind the register goes home bored. You ready?"
+Nightwing: (easy, quiet—zero lecture energy) "First rule of a live call isn't winning the fight. It's making sure the guy behind the register goes home bored. You ready, {hero}?"
    * [If Origin = Alien Relic]: "Keep your chest rig quiet around their scanners. Last thing we need is a cop car lighting up like a microwave."
    * [If Origin = Lab Accident]: "Just stay out of the store's street-level floodlights. Your annex badge is still hot on private cameras."
    * [If Origin = Metagene]: "We buried the fire-escape clip, so keep your face clean under the awning shadow."
@@ -641,7 +641,7 @@ ________________
 Scene 3 — Page-Turn Hook: Blackout Line (10:52 PM)
 Substation Four Roof — 10:52 PM. Below you, Gotham's Narrows sits quiet under buzzing orange backup lamps. Two miles offshore across the dark water, Arkham Island's perimeter spotlights flicker once—and drop dead simultaneously.
 Batman (Comm): "Island grid is gone. Lock down the Narrows bridgehead. Nobody leaves the island until I get a headcount—and watch for green smoke."
-Nightwing: (looks at you, no jokes left) "Green smoke means Scarecrow. Mask up."
+Nightwing: (looks at you, no jokes left) "Green smoke means Scarecrow, {hero}. Mask up."
 Choice — Where do you post up as the bridge locks down?
    70. Take the Bridge Pylon with Batman's Feed — Hold the primary crossing and wait for the first wave.
    * Batman (Comm): "Acknowledged. Keep your line clean." (+10% League Trust, +1 Green)
@@ -716,7 +716,7 @@ ________________
 Scene 3 — Page-Turn Hook: Bridges Closed (11:48 PM)
 Narrows Overpass, 11:48 PM. Rain washes the last pale yellow smear into the gutters. Batman's signal cuts through the comm—clipped, flat, zero static.
 Batman (Comm): "Gotham City Council just invoked emergency containment. Federal engineers are prepping charges on the outer bridges. Nobody in or out by midnight."
-Nightwing: (staring down the dark bridge lights) "They're really sealing the island. You ready to sit inside the box with us?"
+Nightwing: (staring down the dark bridge lights) "They're really sealing the island. You ready to sit inside the box with us, {hero}?"
 Choice — How do you answer before the first charge blows?
    79. Stay with the East End Clinic — "People are still on the ground here. We hold this side."
    * Nightwing Reply: "Same page. Move." (+10% Nightwing's Bond, +1 Green, +1 Paragon)
@@ -791,7 +791,7 @@ ________________
 Scene 3 — Page-Turn Hook: No Backup on the Frequency (1:15 AM)
 Mercy Street Clinic Roof — 1:15 AM. Gotham stretches dark below—only scattered fires and battery lanterns marking who still holds a corner. Your earpiece clicks once with Batman's dead-flat channel.
 Batman (Comm): "Bridges are out for good. Every precinct is on its own ration ledger. Hold Mercy Street until I get a supply line open."
-Nightwing: (hands you a cold bottle of water from his pack) "Day one down. Hear that?" (distant rhythmic rotor thud drifting far above the cloud deck) "Someone's already dropping unmarked crates two blocks north."
+Nightwing: (hands you a cold bottle of water from his pack) "Day one down, {hero}. Hear that?" (distant rhythmic rotor thud drifting far above the cloud deck) "Someone's already dropping unmarked crates two blocks north."
 Choice — How do you mark the clinic roof for the night?
    88. Paint the Red Cross Big Under Battery Lamps — Keep the clinic open to every block that needs it.
    * Nightwing Reply: (nods once) "Good. Makes us a target, sure—but it keeps people walking in the right direction." (+10% Nightwing's Bond, +1 Green, +1 Paragon)
@@ -1307,7 +1307,7 @@ ________________
 
 Scene 1 — Daily Planet Roof (Day 40, 9:15 AM)
 Daily Planet Rooftop, Metropolis — 9:15 AM. Blinding morning sun bouncing off the brass globe. Glass towers gleaming clean past the river—zero soot, zero sirens. Superman lands soft beside the railing in bright primary red and blue, arms uncrossed, looking straight at you like a neighbor rather than a monument.
-Superman: "Bruce said you held East End together through the freeze. Welcome to the daylight. Ready to walk a beat where people can actually see you?"
+Superman: "Bruce said you held East End together through the freeze. Welcome to the daylight, {hero}. Ready to walk a beat where people can actually see you?"
    * [If Issue 20 ch20_standoff_held = true]: "And he told me you kept your head on the crane. Good. You'll need that here."
    * [Live -1 Flaw Beat — triggers automatically as a delivery chopper buzzes low past the globe]:
    * [If Reflex -1]: You squint and step wide off the bright brass ledge, scuffing a tarp anchor (-1 Scene 2 positioning).
@@ -1336,7 +1336,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: The White Card (10:15 AM)
 Planet Alley, 10:15 AM. Lois pockets her phone, grinning sharp as she tucks a fresh business card out of her blazer—not hers, LexCorp.
-Lois: "You're making the afternoon edition. And Luthor's PR desk already asked for a quote."
+Lois: "You're making the afternoon edition, {hero}. And Luthor's PR desk already asked for a quote."
 (Cut to: gleaming smoked glass rising ninety stories above downtown — Issue 22: LexCorp Hospitality.)
 
 26. Playable Script: Issue 22 — LexCorp Hospitality (LexCorp Tower)
@@ -1346,7 +1346,7 @@ ________________
 
 Scene 1 — Ninetieth Floor (Day 41, 2:00 PM)
 LexCorp Executive Suite — 2:00 PM. Floor-to-ceiling glass overlooking Centennial Park. Lex Luthor pours two glasses of sparkling water himself—calm, polished, zero villain theatrics.
-Luthor: "Gotham breaks people and leaves them in the rain. Metropolis builds them. Tell me—what does Batman actually pay you?"
+Luthor: "Gotham breaks people and leaves them in the rain. Metropolis builds them. Tell me, {hero}—what does Batman actually pay you?"
    * [If Issue 21 ch21_lois_grazed = true]: "I also saw Miss Lane's bruised elbow on the wire. Careless work happens when amateurs wing it."
    * [Live -1 Flaw Beat — triggers automatically as a hidden camera lens clicks softly behind the bar glass]:
    * [If Reflex -1]: Set your glass down hard enough to ring the marble (-1 Scene 2 Clout).
@@ -1577,7 +1577,7 @@ ________________
 
 Scene 1 — Coast City Pier (Day 43, 5:10 AM)
 Coast City Boardwalk — 5:10 AM. Green light stuttering across dark water. Green Lantern kneels blinded against a piling, ring pulsing wild—a post-hypnotic suggestion from Bruce's file locking his optic nerve.
-Green Lantern: (tight, disciplined) "Stay back. I can't tell if you're friendly or a construct."
+Green Lantern: (tight, disciplined) "Stay back. I can't tell if you're friendly or a construct, {hero}."
    * [Live -1 Flaw Beat — triggers automatically as a stray emerald beam slices the boardwalk]:
    * [If Reflex -1]: Dive late off the rail, scraping concrete (-1 Scene 2 evasion).
    * [If Clout -1]: Bark orders into the glare (-1 Scene 2 Clout).
@@ -1838,7 +1838,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: The Full Table (10:00 PM)
 Monitor Deck, 10:00 PM. J'onn sets the sealed canister on the glass table. One by one, the Original Seven step out of the Zeta beams.
-Superman: "We're done keeping you on probation. Pull up a chair."
+Superman: "We're done keeping you on probation, {hero}. Pull up a chair."
 (Cut to: seven bright emblems reflected across the polished orbital glass — Issue 35: The Seventh Chair.)
 
 39. Playable Script: Issue 35 — The Seventh Chair (JLA Watchtower)
@@ -1848,7 +1848,7 @@ ________________
 
 Scene 1 — Induction Floor (Day 46, 12:00 PM)
 JLA Watchtower, Main Deck — 12:00 PM. Sun cutting clean white across the curved glass. Superman, Wonder Woman, Flash, Green Lantern, Martian Manhunter, Batman, and Nightwing stand around the glass table.
-Superman: "You pulled East End through a blackout, stood down Luthor in daylight, and held the tower when the wire went dark. This isn't a favor. It's your seat."
+Superman: "You pulled East End through a blackout, stood down Luthor in daylight, and held the tower when the wire went dark. This isn't a favor. It's your seat, {hero}."
    * [If Issue 29 ch29_vote = "keep"]: Batman nods once from the rim. "Solid record."
    * [If Issue 29 ch29_vote = "suspend"]: Batman watches quiet from the back line. "You earned the chair. Don't waste it."
    * [Live -1 Flaw Beat — triggers automatically as the induction chime rings across the deck]:
@@ -2311,7 +2311,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: Two Signals Down (11:52 PM)
 Hall of Justice Comms Room, 11:52 PM. Batman stands beside the holo-table as two red dispatch pins light up simultaneously—Central City and Themyscira's outer reef.
-Batman: "Roster's split. You're covering Flash and Diana next. Move."
+Batman: "Roster's split. You're covering Flash and Diana next, {hero}. Move."
 (Cut to: crimson lightning arcing erratic beside a golden lasso in blinding fog — Issue 47: Redline & Gold.)
 
 51. Playable Script: Issue 47 — Redline & Gold (Central City / Outer Reef)
@@ -2390,7 +2390,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: The Ring Wakes (9:45 PM)
 Surface Deck, 9:45 PM. The silver cylinder hums cold in your palms—and suddenly projects a pulsing green-and-yellow star map across the wet deck.
-Aquaman: "Take it back to your Lantern. Something in the sky just locked onto it."
+Aquaman: "Take it back to your Lantern, {hero}. Something in the sky just locked onto it."
 (Cut to: a blinding emerald shaft ripping straight upward past the clouds — Issue 49: Ring Lock.)
 
 53. Playable Script: Issue 49 — Ring Lock (Coast City Airfield)
@@ -2742,7 +2742,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: Spectrum Spike (7:15 AM)
 Bridge Lift, 7:15 AM. Your chest rig vibrates hard—emerald, yellow, and indigo static tearing through the ship's corridors simultaneously.
-Batman (Comm): "Sinestro's fleet just jumped into the flagship's blind spot. You're in the middle of a three-way fight."
+Batman (Comm): "Sinestro's fleet just jumped into the flagship's blind spot. You're in the middle of a three-way fight, {hero}."
 (Cut to: blinding yellow lances shearing straight across the Reach bridge glass — Issue 58: Spectrum Breach.)
 
 62. Playable Script: Issue 58 — Spectrum Breach (Reach Flagship Bridge)
@@ -3096,7 +3096,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: To the Fire Pits (2:00 AM)
 Hall Plaza, 2:00 AM. Orion kills the Astro-Harness hum and opens a fresh Boom Tube—not gold, not amber. Deep bruised crimson.
-Orion: "Highfather wants your answer on New Genesis. Darkseid won't wait for morning."
+Orion: "Highfather wants your answer on New Genesis, {hero}. Darkseid won't wait for morning."
 (Cut to: towering basalt cliffs overlooking boiling crimson rivers — Issue 67: The Fire Pits.)
 
 71. Playable Script: Issue 67 — The Fire Pits (Apokolips Outer Rim)
@@ -3448,7 +3448,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: The Last Doorway (2:00 AM)
 Plaza Edge, 2:00 AM. Dawn is still hours away. Through the distant crimson ring pulses a single quiet line of energy pointing straight toward Apokolips's core.
-Superman: "Whenever you're ready—we walk through together."
+Superman: "Whenever you're ready, {hero}—we walk through together."
 (Cut to: deep red horizons stretching endless toward Darkseid's citadel — Issue 76: Apokolips Descent.)
 
 80. Playable Script: Issue 76 — Apokolips Descent (Apokolips Outer Shelf)
@@ -3736,7 +3736,7 @@ ________________
 
 Scene 1 — Ghost Skyline (Day 67, 1:10 PM)
 Metropolis Central Plaza — 1:10 PM. Noon sun flickering pale crimson. Translucent silhouettes of ancient towers overlap the glass skyline. The Flash vibrates beside you, fighting to keep the street's timeline anchored.
-Flash: (fast, strained) "Three cities are out of phase. I can hold Central City if you lock the Metropolis spire."
+Flash: (fast, strained) "Three cities are out of phase. I can hold Central City if you lock the Metropolis spire, {hero}."
    * [If Issue 82 ch82_echo_loose = true]: "And the echo ghost from the seam just tripled the static."
    * [Live -1 Flaw Beat — triggers automatically as the pavement ripples like water]:
    * [If Reflex -1]: Boot slips on shifting concrete (-1 Scene 2 evasion).
@@ -3814,7 +3814,7 @@ ________________
 
 Scene 1 — Last Quiet Hour (Day 68, 7:00 PM)
 Hall of Justice War Room — 7:00 PM. Rain tapping high glass. Superman, Batman, Wonder Woman, Green Lantern, Flash, Martian Manhunter, Zatanna, Doctor Fate, Orion, Big Barda, and Nightwing stand together around the scarred table.
-Superman: "Everything you did from Blüdhaven to Apokolips brought us here. Whatever you are on the other side of this war—decide it now."
+Superman: "Everything you did from Blüdhaven to Apokolips brought us here. Whatever you are on the other side of this war—decide it now, {hero}."
    * [If Issue 84 ch84_corps_synced = true]: "Oa has the sky locked tight. The ground is ours."
    * [Live -1 Flaw Beat — triggers automatically as the final warning chime pulses amber]:
    * [If Reflex -1]: Chair scrapes loud across the slate floor (-1 Scene 2).
@@ -4051,7 +4051,7 @@ ________________
 Scene 1 — Cold Ash (Day 69, 2:10 AM)
 Ruined Hall of Justice Plaza — 2:10 AM. The rain has stopped. Cold stars hang clear above blown marble arches. Emergency floodlights cast long flat shadows across Superman, Batman, Wonder Woman, Green Lantern, Flash, Martian Manhunter, and Nightwing. Ahead, a single dormant Boom Tube ring hums faintly crimson on the steps.
 Batman: "Last jump. Once we step through, nobody comes back until Darkseid is down."
-Nightwing: (quiet, beside you) "Good crowd to go down swinging with."
+Nightwing: (quiet, beside you) "Good crowd to go down swinging with, {hero}."
    * [If Issue 90 ch90_hall_held = true]: "And with the slate table still intact, J'onn has a clean mind-link locked across the whole squad."
    * [If Issue 90 ch90_hall_fallen = true]: "Comms are patched on reserve cells. Stay close once we drop."
    * [Live -1 Flaw Beat — triggers automatically as the Boom Tube ring shifts from low hum to steady whine]:
@@ -4129,7 +4129,7 @@ ________________
 
 Scene 1 — Narrow Causeway (Day 69, 4:00 AM)
 Citadel Approach Bridge — 4:00 AM. Obsidian span suspended over glowing magma trenches. Superman, Batman, Wonder Woman, Green Lantern, Flash, Martian Manhunter, and Nightwing form a tight wedge against a wall of Parademons and armored shock troops.
-Superman: (direct, steady) "We keep this bridge clear. You take the sanctum door."
+Superman: (direct, steady) "We keep this bridge clear. You take the sanctum door, {hero}."
 Nightwing: (one quick nod) "Don't look back. Finish it."
    * [If Issue 92 ch92_gate_breached = true]: "And with the gate wedged open behind us, they can't flank."
    * [Live -1 Flaw Beat — triggers automatically as the bridge shudders]:
@@ -4330,7 +4330,7 @@ ________________
 
 Scene 1 — Ash & Quiet (Day 69, 8:05 AM)
 Ruined Sanctum — 8:05 AM. Faint blue mental light wraps the battered League inside a fragile circle while ash drifts silent overhead. Darkseid stands ten paces away—stripped of engines, stripped of fleets, only raw will left. A final whispering chord ripples softly across the ground.
-Nightwing: (quiet, steady beside you) "Whatever we started back in Blüdhaven—this is what it was for."
+Nightwing: (quiet, steady beside you) "Whatever we started back in Blüdhaven—this is what it was for, {hero}."
 Darkseid: "Hope is a habit mortals mistake for strength. Break it for me."
    * [If Issue 85 ch85_dick_bonded = true]: Dick taps your shoulder once—silent, unshakable.
    * [Live -1 Flaw Beat — triggers automatically as the last whisper chord hits]:
@@ -4360,7 +4360,7 @@ ________________
 
 Scene 3 — Page-Turn Hook: One Issue Left (8:45 AM)
 Sanctum Center, 8:45 AM. Darkseid kneels in the broken basalt—defeated, unbowed, waiting on a single final choice.
-Superman: (quietly) "It's your call. End it."
+Superman: (quietly) "It's your call, {hero}. End it."
 (Cut to: silent ash drifting over the last panel before the finale — Issue 99: The Last Choice.)
 
 103. Playable Script: Issue 99 — The Last Choice (Darkseid's Throne)
@@ -4381,8 +4381,11 @@ Nightwing: (quiet) "We've got your back—whatever you pick."
    * [If Impact -1]: Fist stiffens tight at your side (no brute-force Scene 2 without Surge).
 Choice — Decide Darkseid's fate and your legacy:
    391. The Paragon Choice — Seal Him Clean (Composure or Clout DC 13) — Bind Darkseid inside Doctor Fate's golden stasis key and hand custody to New Genesis and the League. No execution, no shortcuts. (Sets endgame = "paragon", +2 Green, +2 Blue, +25% League Trust.)
+   * Requirement: Needs League Trust 60% or higher and a Paragon temperament.
    392. The Wildcard Choice — Break the System (Tactics or Reflex DC 13) — Shatter the Boom Tube network permanently, isolate Apokolips outside reachable space, and leave the League to rebuild without hidden vaults. (Sets endgame = "wildcard", +2 Yellow, +2 Indigo, +25% Nightwing's Bond.)
+   * Requirement: Needs League Trust 35% or higher, and not a high-trust Paragon run.
    393. The Threat Choice — Finish It Permanently (Impact or Clout DC 13) — Unleash your Archetype's full unrestrained output to silence Darkseid forever—knowing the League will never look at you the same way again. (Sets endgame = "threat", +2 Red, +2 Orange, -25% League Trust.)
+   * Requirement: Needs League Trust below 35%, a Ruthless temperament, or 5 or more casualties.
    394. Table-Talk / Improv (Spend 1 Surge or Tactics DC 11) — Step aside briefly to hand Nightwing your Contingency Vault key before locking in the final choice—ensuring someone keeps watch over whatever you become.
 ________________
 
@@ -4398,7 +4401,7 @@ ________________
 
 Ending A — THE PARAGON (If endgame = "paragon")
 Hall of Justice, Rebuilt Terrace — Three Months Later. Clear morning sky over Washington. The marble arch stands clean again, the scarred slate table polished beneath warm sunlight. Superman, Wonder Woman, Batman, Green Lantern, Flash, Martian Manhunter, and Nightwing stand beside an open chair at the head of the table.
-Superman: (warm, plain-spoken) "You held the line from Berth 7 to the Source Wall without losing who you were. Welcome home."
+Superman: (warm, plain-spoken) "You held the line from Berth 7 to the Source Wall without losing who you were. Welcome home, {hero}."
 Nightwing: (easy grin) "Still owe me a coffee mug from the loft, by the way."
 (Closing Caption: The Watchtower Protocol is complete. You saved the world—and stayed yourself. — FIN.)
 ________________

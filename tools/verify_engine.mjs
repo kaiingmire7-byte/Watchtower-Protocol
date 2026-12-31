@@ -562,11 +562,23 @@ group("beat", () => {
   };
   for (const pr of WP.prologues) for (const [id, sc] of Object.entries(pr.scenes)) scanOptions(id, sc, 0);
   for (const ch of WP.chapters) for (const [id, sc] of Object.entries(ch.scenes)) scanOptions(id, sc, ch.num);
+  // Endgames: a Paragon run with five casualties opens THE PARAGON and THE THREAT and locks THE WILDCARD.
   const egSc = getSc("ch99_s1");
-  expected += egSc.endgames.length * 2;
+  const egPre = mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, surges: 2, leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 }, flags: { origin: "relic", clerk_critical: true, ch5_core_scarred: true, ch6_bpd_flagged: true, ch7_substation_lost: true, ch8_narrows_gassed: true } });
+  let egOpen = 0, egLocked = 0;
   for (let ei = 0; ei < egSc.endgames.length; ei++) {
+    const probe = bootState(JSON.parse(JSON.stringify(egPre)));
+    const probeBtn = rawButtons(probe.el("choices"))[ei];
+    if (!probeBtn) { bad.push("ch99_s1 endgame button missing " + ei); continue; }
+    if (probeBtn.disabled) {
+      egLocked++;
+      if (!probeBtn.textContent.includes("Locked") || !probe.el("choices").textContent.includes("Locked —")) bad.push("ch99_s1 endgame " + ei + " locked card lacks reason");
+      continue;
+    }
+    egOpen++;
+    expected += 2;
     for (const mode of ["pass", "fail"]) {
-      const b = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, surges: 2 }));
+      const b = bootState(JSON.parse(JSON.stringify(egPre)));
       b.setRandom(() => (mode === "pass" ? 0.999 : 0));
       const bs = rawButtons(b.el("choices"));
       if (!bs[ei]) { bad.push("ch99_s1 endgame button missing " + ei); continue; }
@@ -576,7 +588,7 @@ group("beat", () => {
       if (after.sceneId !== "ch99_s1" || !after.pendingBeat || after.pendingBeat.kind !== "endgame" || !findButton(b.el("beatWrap"), "Continue")) bad.push("ch99_s1 endgame " + ei + " " + mode + " scene=" + after.sceneId + " beat=" + (after.pendingBeat && after.pendingBeat.kind));
     }
   }
-  check("beat", `all ${expected} choice buttons (options + endgames, pass + fail = ${scanned} clicks) show a beat card instead of skipping ahead`, scanned === expected && bad.length === 0, "scanned=" + scanned + " expected=" + expected + " bad=" + bad.slice(0, 8).join(" || "));
+  check("beat", `all ${expected} choice buttons (options pass + fail, open endgames pass + fail = ${scanned} clicks) show a beat card instead of skipping ahead`, egOpen === 2 && egLocked === 1 && scanned === expected && bad.length === 0, "scanned=" + scanned + " expected=" + expected + " open=" + egOpen + " locked=" + egLocked + " bad=" + bad.slice(0, 8).join(" || "));
 });
 
 // ---------- Archetype-specific action copy ----------
@@ -631,6 +643,19 @@ group("archetype", () => {
   check("archetype", "check badges carry a tooltip with the dice formula and OR lanes", badges.length >= 2 && badges.some((n) => n.attrs && /roll 1d20 \+ .* vs DC/i.test(n.attrs.title || "")) && badges.some((n) => n.attrs && /OR lanes/.test(n.attrs.title || "")), J(badges.map((n) => n.attrs && n.attrs.title)));
 });
 
+// ---------- Hero name in NPC dialogue ----------
+group("hero-name", () => {
+  const b = bootState(mk({ sceneId: "ch2_s1", chapterNum: 2, entered: {} }));
+  const body = b.el("sceneBody").textContent;
+  check("hero-name", "NPC dialogue uses the hero's name", body.includes("Okay, Harness—you survived night one") && !body.includes("{hero}"), body.slice(0, 180));
+  const custom = bootState(mk({ sceneId: "ch9_s3", chapterNum: 9, entered: {}, profile: Object.assign({}, base.profile, { heroName: "Tally" }) }));
+  const cbody = custom.el("sceneBody").textContent;
+  check("hero-name", "a custom hero name replaces the {hero} token", cbody.includes("Day one down, Tally. Hear that?") && !cbody.includes("{hero}") && !cbody.includes("Harness"), cbody.slice(0, 180));
+  const late = bootState(mk({ sceneId: "ch98_s1", chapterNum: 98, entered: {} }));
+  const lb = late.el("sceneBody").textContent;
+  check("hero-name", "late-campaign NPC dialogue keeps the hero's name", lb.includes("this is what it was for, Harness.") && !lb.includes("{hero}"), lb.slice(0, 160));
+});
+
 // ---------- Endgames + Issue 99/100 ledger ----------
 const ENDGAME_FX = {
   "THE PARAGON": { trust: 25, bond: 0, lantern: { Green: 2, Blue: 2 }, banner: "paragon", flag: "paragon" },
@@ -651,14 +676,20 @@ group("ledger", () => {
   };
   const b0 = seed();
   const btns0 = rawButtons(b0.el("choices"));
-  check("ledger", "Issue 99 Scene 1 shows three endgame cards and the legend", btns0.length === 3 && ["Choose THE PARAGON", "Choose THE WILDCARD", "Choose THE THREAT"].every((t) => !!findButton(b0.el("choices"), t)) && b0.el("choices").textContent.includes("How to read the badges") && b0.el("choices").textContent.includes("This records the final Campaign Ledger.") && !!findButton(b0.el("improvWrap"), "Table-Talk / Improv Slot"), btns0.map((x) => x.textContent.slice(0, 40)).join(" | "));
+  const b0t = b0.el("choices").textContent;
+  check("ledger", "Issue 99 Scene 1 shows three endgame cards; a Pragmatist run opens only THE WILDCARD and locks the rest", btns0.length === 3 && btns0[0].disabled && !btns0[1].disabled && btns0[2].disabled && !!findButton(b0.el("choices"), "Choose THE WILDCARD") && !findButton(b0.el("choices"), "Choose THE PARAGON") && !findButton(b0.el("choices"), "Choose THE THREAT") && b0t.includes("How to read the badges") && b0t.includes("This records the final Campaign Ledger.") && b0t.includes("Requirement: Needs League Trust 60% or higher and a Paragon temperament.") && b0t.includes("Locked — Needs a Paragon temperament. Your record leans Pragmatist.") && b0t.includes("Locked — Needs League Trust below 35%, a Ruthless temperament, or 5 or more casualties. You have 60% trust, a Pragmatist record, and 1 casualty.") && countClass(b0.el("choices"), "eg-lock") === 2 && countClass(b0.el("choices"), "locked") >= 2 && !!findButton(b0.el("improvWrap"), "Table-Talk / Improv Slot"), btns0.map((x) => (x.disabled ? "[locked] " : "") + x.textContent.slice(0, 40)).join(" | "));
   check("ledger", "entering Issue 99 unlocks Darkseid Is... Survived", !!stat(b0).achievements.darkseid_survivor, J(Object.keys(stat(b0).achievements || {})));
 
-  // All three endings: pick, beat, ch99_s2, ledger ch100_s1
+  // All three endings: pick, beat, ch99_s2, ledger ch100_s1 (each seed opens its own ending)
   const epilogues = new Set();
+  const gateFor = {
+    "THE PARAGON": { leagueTrust: 60, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 } },
+    "THE WILDCARD": { leagueTrust: 60, temperament: { Paragon: 0, Pragmatist: 3, Ruthless: 0 } },
+    "THE THREAT": { leagueTrust: 60, temperament: { Paragon: 0, Pragmatist: 0, Ruthless: 3 } }
+  };
   for (const e of getSc("ch99_s1").endgames) {
     const fx = ENDGAME_FX[e.ending];
-    const b = seed();
+    const b = seed(gateFor[e.ending]);
     clickText(b.el("choices"), "Choose " + e.ending);
     const mid = stat(b);
     const mbt = b.el("beatWrap").textContent;
@@ -690,6 +721,22 @@ group("ledger", () => {
   }
   check("ledger", "the three endings have three different epilogues", epilogues.size === 3, String(epilogues.size));
 
+  // Gating: trust, temperament and casualties decide which endings open.
+  const gPar = seed({ leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 } });
+  const gParB = rawButtons(gPar.el("choices"));
+  const gParT = gPar.el("choices").textContent;
+  check("ledger", "a high-trust Paragon run opens only THE PARAGON and locks THE WILDCARD", !gParB[0].disabled && gParB[1].disabled && gParB[2].disabled && gParT.includes("Locked — This high-trust Paragon run cannot walk away.") && gParT.includes("or 5 or more casualties. You have 70% trust, a Paragon record, and 1 casualty.") && countClass(gPar.el("choices"), "eg-lock") === 2, gParB.map((x) => (x.disabled ? "[locked] " : "") + x.textContent.slice(0, 40)).join(" | "));
+  const gLow = seed({ leagueTrust: 30, temperament: { Paragon: 2, Pragmatist: 0, Ruthless: 0 } });
+  const gLowB = rawButtons(gLow.el("choices"));
+  const gLowT = gLow.el("choices").textContent;
+  check("ledger", "a low-trust run opens only THE THREAT", gLowB[0].disabled && gLowB[1].disabled && !gLowB[2].disabled && gLowT.includes("Locked — Needs League Trust 60% or higher and a Paragon temperament. You have 30% trust and a Paragon record.") && gLowT.includes("Locked — Needs League Trust 35% or higher. You have 30%."), gLowB.map((x) => (x.disabled ? "[locked] " : "") + x.textContent.slice(0, 40)).join(" | "));
+  const gCas = seed({ leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 }, flags: { origin: "relic", clerk_critical: true, ch5_core_scarred: true, ch6_bpd_flagged: true, ch7_substation_lost: true, ch8_narrows_gassed: true } });
+  const gCasB = rawButtons(gCas.el("choices"));
+  check("ledger", "five casualties open THE THREAT beside THE PARAGON", !gCasB[0].disabled && gCasB[1].disabled && !gCasB[2].disabled && gCas.el("choices").textContent.includes("five casualties") === false && countClass(gCas.el("choices"), "eg-lock") === 1, gCasB.map((x) => (x.disabled ? "[locked] " : "") + x.textContent.slice(0, 40)).join(" | "));
+  const gRuth = seed({ leagueTrust: 60, temperament: { Paragon: 0, Pragmatist: 0, Ruthless: 2 } });
+  const gRuthB = rawButtons(gRuth.el("choices"));
+  check("ledger", "a Ruthless record opens THE THREAT and THE WILDCARD, and locks THE PARAGON", gRuthB[0].disabled && !gRuthB[1].disabled && !gRuthB[2].disabled, gRuthB.map((x) => (x.disabled ? "[locked] " : "") + x.textContent.slice(0, 40)).join(" | "));
+
   // Failed endgame roll: complication beat, ledger marked rollPassed false, still reaches the ledger.
   const bf = bootState(mk({
     sceneId: "ch99_s1", chapterNum: 99, lockedRing: "Blue", powerTier: 5, entered: {},
@@ -708,7 +755,7 @@ group("ledger", () => {
   check("ledger", "failed endgame still reaches the Issue 100 ledger with its Wildcard epilogue", stat(bf).sceneId === "ch100_s1" && bf.el("sceneBody").textContent.includes("ENDING: THE WILDCARD") && hasBanner(bf.el("sceneBody"), "wildcard") === 1 && stat(bf).ledger.epilogue.length === 4);
 
   // Zero-Casualty Run with a clean ledger
-  const bc = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, lockedRing: "Blue", powerTier: 5, entered: {}, flags: { origin: "relic" }, secrets: {} }));
+  const bc = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, lockedRing: "Blue", powerTier: 5, entered: {}, leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 }, flags: { origin: "relic" }, secrets: {} }));
   bc.setRandom(() => 0.999);
   clickText(bc.el("choices"), "Choose THE PARAGON");
   check("ledger", "a clean run unlocks Zero-Casualty Run and Paragon", !!stat(bc).achievements.ending_paragon && !!stat(bc).achievements.zero_casualty_run, J(Object.keys(stat(bc).achievements || {})));
@@ -753,14 +800,14 @@ group("achievements", () => {
   check("achievements", "seeing 2A then 2B unlocks Rough Landing (2B) and Both Sides of the Story", s2.sceneId === "ch3_s2b" && !!s2.achievements.scene_3b_clear && !!s2.achievements.both_branches && !!s2.achievements.scene_3a_clear, J(Object.keys(s2.achievements || {})));
 
   // Trinity of Endings across runs + trophy persistence
-  const e1 = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, flags: { origin: "relic" }, secrets: {} }));
+  const e1 = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 }, flags: { origin: "relic" }, secrets: {} }));
   e1.setRandom(() => 0.999);
   clickText(e1.el("choices"), "Choose THE PARAGON");
   const preE2 = Object.assign({}, stat(e1));
-  const e2 = boot({ [SAVE]: JSON.stringify(mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, flags: { origin: "relic", clerk_critical: true }, secrets: {} })), [TROPHY]: e1.store[TROPHY] });
+  const e2 = boot({ [SAVE]: JSON.stringify(mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, leagueTrust: 30, temperament: { Paragon: 0, Pragmatist: 3, Ruthless: 0 }, flags: { origin: "relic", clerk_critical: true }, secrets: {} })), [TROPHY]: e1.store[TROPHY] });
   e2.setRandom(() => 0.999);
   clickText(e2.el("choices"), "Choose THE THREAT");
-  const e3 = boot({ [SAVE]: JSON.stringify(mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, flags: { origin: "relic", clerk_critical: true }, secrets: {} })), [TROPHY]: e2.store[TROPHY] });
+  const e3 = boot({ [SAVE]: JSON.stringify(mk({ sceneId: "ch99_s1", chapterNum: 99, entered: {}, lockedRing: "Blue", powerTier: 5, leagueTrust: 50, temperament: { Paragon: 0, Pragmatist: 3, Ruthless: 0 }, flags: { origin: "relic", clerk_critical: true }, secrets: {} })), [TROPHY]: e2.store[TROPHY] });
   e3.setRandom(() => 0.999);
   clickText(e3.el("choices"), "Choose THE WILDCARD");
   const s3 = stat(e3);
@@ -833,7 +880,7 @@ group("flowchart", () => {
   check("flowchart", "2B path: 2B is visited, 2A becomes a dimmed alternate branch, choice row shows FAIL", !!m2b && hasClass(m2b, "visited") && !!m2a && hasClass(m2a, "locked") && m2a.textContent.includes("Alternate branch — not taken this run.") && countClass(m1, "fail") >= 1 && m1.textContent.includes("FAIL") && m1.textContent.includes("→ Scene 2B"), m1 && m1.textContent.slice(0, 200));
 
   // Endgames + ledger in the flowchart
-  const b99 = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, lockedRing: "Blue", powerTier: 5, surges: 2, entered: {} }));
+  const b99 = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, lockedRing: "Blue", powerTier: 5, surges: 2, entered: {}, leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 } }));
   b99.setRandom(() => 0.999);
   clickText(b99.el("choices"), "Choose THE PARAGON");
   continueBeat(b99);

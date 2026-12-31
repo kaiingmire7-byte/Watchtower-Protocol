@@ -281,6 +281,7 @@ if (endgameSc && endgameSc.endgames) {
     if (!/^Endgame [ABC] — THE (PARAGON|WILDCARD|THREAT) · /.test(e.label || "")) err(`endgame ${e.ending}: label malformed "${e.label}"`);
     if (!e.check || !e.check.stats || !e.check.stats.length || e.check.dc !== 13) err(`endgame ${e.ending}: expected a DC 13 OR-lane check`);
     if (!e.desc || /→|Sets endgame/.test(e.desc)) err(`endgame ${e.ending}: bad desc`);
+    if (!e.requirement || !/^Needs /.test(e.requirement)) err(`endgame ${e.ending}: missing Requirement line`);
     if (!e.success || !e.success.fx || !e.success.fx.lantern) err(`endgame ${e.ending}: missing success fx`);
     if (!/^ch99_s2$/.test(e.success.next || "")) err(`endgame ${e.ending}: must lead to ch99_s2`);
     if (!Array.isArray(e.outcomeBlocks) || e.outcomeBlocks.length < 3) err(`endgame ${e.ending}: missing epilogue outcomeBlocks`);
@@ -293,6 +294,8 @@ if (endgameSc && endgameSc.endgames) {
   expect(CH[99].scenes.ch99_s2.autoNext === "__next__", "Issue 99 Scene 2 must auto-advance to Issue 100");
   expect(Object.keys(CH[99].scenes).join(",") === "ch99_s1,ch99_s2", "Issue 99 scenes unexpected");
 }
+const heroTokenCount = (JSON.stringify([...chapters, ...prologues]).match(/\{hero\}/g) || []).length;
+expect(heroTokenCount >= 20, `campaign data should use the {hero} dialogue token (found ${heroTokenCount})`);
 const ledgerSc = CH[100].scenes.ch100_s1;
 expect(!!(ledgerSc && ledgerSc.ledger === true), "Issue 100 Scene 1 must be marked as the ledger scene");
 expect(Object.keys(CH[100].scenes).join(",") === "ch100_s1", "Issue 100 scenes unexpected");

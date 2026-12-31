@@ -376,6 +376,10 @@
     var s = String(text == null ? "" : text);
     var a = state.profile.archetype;
     if (a) s = s.replace(/\byour (?:own )?(?:Power )?[Aa]rchetype\b/g, "your " + a);
+    var hero = String(state.profile.heroName || "").trim() || "rookie";
+    s = s.replace(/\{hero\}/gi, hero);
+    var civ = String(state.profile.civilianName || "").trim();
+    if (civ) s = s.replace(/\{civilian\}/gi, civ);
     return s;
   }
   function capFirst(s) {
@@ -1280,7 +1284,35 @@
     saveState(); render(); scrollTop();
   }
 
+  // Endgame eligibility: each ending depends on the run (League Trust, temperament, casualties).
+  function endgameStatus(e) {
+    var ending = e && e.ending ? String(e.ending) : "";
+    var trust = Number(state.leagueTrust || 0);
+    var dom = dominantTemperament(state.temperament || {}, true);
+    var casualties = 0;
+    Object.keys(state.flags || {}).forEach(function (k) {
+      if (state.flags[k] && FLAG_META[k] && FLAG_META[k].kind === "casualty") casualties += 1;
+    });
+    var label = dom || "neutral";
+    if (ending === "THE PARAGON") {
+      if (trust >= 60 && dom === "Paragon") return { open: true, reason: "" };
+      if (trust < 60) return { open: false, reason: "Needs League Trust 60% or higher and a Paragon temperament. You have " + trust + "% trust and a " + label + " record." };
+      return { open: false, reason: "Needs a Paragon temperament. Your record leans " + label + "." };
+    }
+    if (ending === "THE WILDCARD") {
+      if (trust >= 35 && !(trust >= 60 && dom === "Paragon")) return { open: true, reason: "" };
+      if (trust < 35) return { open: false, reason: "Needs League Trust 35% or higher. You have " + trust + "%." };
+      return { open: false, reason: "This high-trust Paragon run cannot walk away. This path needs a balanced or Pragmatist record." };
+    }
+    if (ending === "THE THREAT") {
+      if (trust < 35 || dom === "Ruthless" || casualties >= 5) return { open: true, reason: "" };
+      return { open: false, reason: "Needs League Trust below 35%, a Ruthless temperament, or 5 or more casualties. You have " + trust + "% trust, a " + label + " record, and " + casualties + " casualt" + (casualties === 1 ? "y" : "ies") + "." };
+    }
+    return { open: true, reason: "" };
+  }
+
   function chooseEndgame(e) {
+    if (!endgameStatus(e).open) return;
     var ref = getRef(state.sceneId);
     if (!ref) return;
     var sc = ref.scene, scope = scopeOf(sc);
@@ -1697,20 +1729,25 @@
     if (sc.endgames && sc.endgames.length) {
       sc.endgames.forEach(function (e, ei) {
         var cls = e.ending === "THE PARAGON" ? "paragon" : e.ending === "THE THREAT" ? "threat" : "wildcard";
-        var card = el("div", "endgame-card " + cls);
+        var eg = endgameStatus(e);
+        var card = el("div", "endgame-card " + cls + (eg.open ? "" : " locked"));
         card.appendChild(el("div", "eg-name", e.label));
+        if (e.requirement) card.appendChild(el("div", "eg-req", "Requirement: " + personalize(e.requirement)));
+        if (!eg.open) card.appendChild(el("div", "eg-lock", "Locked — " + eg.reason));
         card.appendChild(el("div", "eg-action", personalize(e.desc || "")));
         var badge = checkBadge(e, scope);
         var btn = el("button", "choice-btn");
         btn.type = "button";
+        if (!eg.open) btn.disabled = true;
         var head = el("div", "choice-head");
         head.appendChild(el("span", "choice-no", "0" + (ei + 1)));
         var cl = el("span", "cl", "Choose " + e.ending);
         head.appendChild(cl);
-        head.appendChild(badgeNode(badge));
+        if (eg.open) head.appendChild(badgeNode(badge));
+        else head.appendChild(el("span", "dc-badge locked", "Locked"));
         btn.appendChild(head);
-        btn.appendChild(el("div", "choice-desc", "This records the final Campaign Ledger. The roll decides whether the landing is clean."));
-        btn.addEventListener("click", function () { chooseEndgame(e); });
+        btn.appendChild(el("div", "choice-desc", eg.open ? "This records the final Campaign Ledger. The roll decides whether the landing is clean." : "This ending is locked for this run."));
+        if (eg.open) btn.addEventListener("click", function () { chooseEndgame(e); });
         card.appendChild(btn);
         choices.appendChild(card);
       });
