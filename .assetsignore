@@ -1,4 +1,8 @@
-# Source material and tooling are not part of the static site.
+# Source material, tooling, CI, and version control are not part of the static site.
 design-doc.txt
 tools/
 wrangler.toml
+requirements.txt
+.git/
+.github/
+.wrangler/
