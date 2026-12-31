@@ -1970,18 +1970,43 @@
   // else the blue placeholder box. Each base name is tried as .png, then .jpg. All candidates are
   // checked in parallel so a missing scene image does not delay the chapter or prologue image.
   var ART_EXTS = [".png", ".jpg"];
-  // Map of cold-open scene ids to their pre-composited 2x2 grid (or splash) art base.
+
+  // Map of cold-open scene ids to their own per-chapter composite (or splash) art base.
   var ART_COMPOSITE = {
-    "ch2_s1": "art/grid_ch02_06", "ch4_s1": "art/grid_ch04_08", "ch5_s1": "art/grid_ch04_08",
-    "ch6_s1": "art/grid_ch04_08", "ch7_s1": "art/grid_ch07_10", "ch8_s1": "art/grid_ch04_08",
-    "ch9_s1": "art/grid_ch09_15", "ch10_s1": "art/grid_ch09_15", "ch13_s1": "art/grid_ch13_16",
-    "ch14_s1": "art/grid_ch09_15", "ch15_s1": "art/grid_ch09_15", "ch16_s1": "art/grid_ch16_20",
-    "ch17_s1": "art/grid_ch17_20", "ch18_s1": "art/grid_ch16_20", "ch19_s1": "art/grid_ch16_20",
-    "ch20_s1": "art/grid_ch16_20", "ch21_s1": "art/grid_ch21_24", "ch22_s1": "art/grid_ch22_26",
-    "ch23_s1": "art/grid_ch22_26", "ch24_s1": "art/grid_ch22_26", "ch25_s1": "art/grid_ch25_28",
-    "ch26_s1": "art/grid_ch22_26", "ch27_s1": "art/grid_ch27_31", "ch28_s1": "art/grid_ch27_31",
-    "ch29_s1": "art/grid_ch29_32", "ch30_s1": "art/grid_ch27_31", "ch31_s1": "art/grid_ch27_31",
-    "ch32_s1": "art/ch32_splash", "ch33_s1": "art/ch33_splash"
+    "ch1_s1": "art/grid_ch01",
+    "ch2_s1": "art/grid_ch02",
+    "ch3_s1": "art/grid_ch03",
+    "ch4_s1": "art/grid_ch04",
+    "ch5_s1": "art/grid_ch05",
+    "ch6_s1": "art/grid_ch06",
+    "ch7_s1": "art/grid_ch07",
+    "ch8_s1": "art/grid_ch08",
+    "ch9_s1": "art/grid_ch09",
+    "ch10_s1": "art/grid_ch10",
+    "ch11_s1": "art/grid_ch11",
+    "ch12_s1": "art/grid_ch12",
+    "ch13_s1": "art/grid_ch13",
+    "ch14_s1": "art/grid_ch14",
+    "ch15_s1": "art/grid_ch15",
+    "ch16_s1": "art/grid_ch16",
+    "ch17_s1": "art/grid_ch17",
+    "ch18_s1": "art/grid_ch18",
+    "ch19_s1": "art/grid_ch19",
+    "ch20_s1": "art/grid_ch20",
+    "ch21_s1": "art/grid_ch21",
+    "ch22_s1": "art/grid_ch22",
+    "ch23_s1": "art/grid_ch23",
+    "ch24_s1": "art/grid_ch24",
+    "ch25_s1": "art/grid_ch25",
+    "ch26_s1": "art/grid_ch26",
+    "ch27_s1": "art/grid_ch27",
+    "ch28_s1": "art/grid_ch28",
+    "ch29_s1": "art/grid_ch29",
+    "ch30_s1": "art/grid_ch30",
+    "ch31_s1": "art/grid_ch31",
+    "ch32_s1": "art/ch32_splash",
+    "ch33_s1": "art/ch33_splash"
+
   };
   var artState = { key: null, token: 0, cache: {} };
   function sceneBeat(sc) {
