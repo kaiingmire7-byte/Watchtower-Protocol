@@ -2016,6 +2016,27 @@
     // Wire the generated 2x2 grid composite into the ch7 cold open.
     if (sc && sc.id === "ch7_s1") bases.unshift("art/grid_ch07_10");
     if (sc && sc.id === "ch2_s1") bases.unshift("art/grid_ch02_06");
+    if (sc && sc.id === "ch4_s1") bases.unshift("art/grid_ch04_08");
+    if (sc && sc.id === "ch5_s1") bases.unshift("art/grid_ch04_08");
+    if (sc && sc.id === "ch6_s1") bases.unshift("art/grid_ch04_08");
+    if (sc && sc.id === "ch8_s1") bases.unshift("art/grid_ch04_08");
+    if (sc && sc.id === "ch9_s1") bases.unshift("art/grid_ch09_15");
+    if (sc && sc.id === "ch10_s1") bases.unshift("art/grid_ch09_15");
+    if (sc && sc.id === "ch14_s1") bases.unshift("art/grid_ch09_15");
+    if (sc && sc.id === "ch15_s1") bases.unshift("art/grid_ch09_15");
+    if (sc && sc.id === "ch16_s1") bases.unshift("art/grid_ch16_20");
+    if (sc && sc.id === "ch18_s1") bases.unshift("art/grid_ch16_20");
+    if (sc && sc.id === "ch19_s1") bases.unshift("art/grid_ch16_20");
+    if (sc && sc.id === "ch20_s1") bases.unshift("art/grid_ch16_20");
+    if (sc && sc.id === "ch22_s1") bases.unshift("art/grid_ch22_26");
+    if (sc && sc.id === "ch23_s1") bases.unshift("art/grid_ch22_26");
+    if (sc && sc.id === "ch24_s1") bases.unshift("art/grid_ch22_26");
+    if (sc && sc.id === "ch26_s1") bases.unshift("art/grid_ch22_26");
+    if (sc && sc.id === "ch27_s1") bases.unshift("art/grid_ch27_31");
+    if (sc && sc.id === "ch28_s1") bases.unshift("art/grid_ch27_31");
+    if (sc && sc.id === "ch30_s1") bases.unshift("art/grid_ch27_31");
+    if (sc && sc.id === "ch31_s1") bases.unshift("art/grid_ch27_31");
+    if (sc && sc.id === "ch32_s1") bases.unshift("art/ch32_splash");
     if (sc && sc.id === "ch17_s1") bases.unshift("art/grid_ch17_20");
     if (sc && sc.id === "ch13_s1") bases.unshift("art/grid_ch13_16");
     if (sc && sc.id === "ch21_s1") bases.unshift("art/grid_ch21_24");
