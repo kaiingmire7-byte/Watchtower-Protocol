@@ -1970,6 +1970,7 @@
   // else the blue placeholder box. Each base name is tried as .png, then .jpg. All candidates are
   // checked in parallel so a missing scene image does not delay the chapter or prologue image.
   var ART_EXTS = [".png", ".jpg"];
+
   // Map of cold-open scene ids to their own per-chapter composite (or splash) art base.
   var ART_COMPOSITE = {
     "ch1_s1": "art/grid_ch01",
@@ -2005,6 +2006,7 @@
     "ch31_s1": "art/grid_ch31",
     "ch32_s1": "art/ch32_splash",
     "ch33_s1": "art/ch33_splash"
+
   };
   var artState = { key: null, token: 0, cache: {} };
   function sceneBeat(sc) {
