@@ -2020,6 +2020,7 @@
     if (sc && sc.id === "ch13_s1") bases.unshift("art/grid_ch13_16");
     if (sc && sc.id === "ch21_s1") bases.unshift("art/grid_ch21_24");
     if (sc && sc.id === "ch25_s1") bases.unshift("art/grid_ch25_28");
+    if (sc && sc.id === "ch29_s1") bases.unshift("art/grid_ch29_32");
     if (ch) {
       var n = Number(ch.num);
       bases.push("art/ch" + (n < 10 ? "0" + n : String(n)));
