@@ -1970,7 +1970,25 @@
   // else the blue placeholder box. Each base name is tried as .png, then .jpg. All candidates are
   // checked in parallel so a missing scene image does not delay the chapter or prologue image.
   var ART_EXTS = [".png", ".jpg"];
+  // Map of cold-open scene ids to their pre-composited 2x2 grid (or splash) art base.
+  var ART_COMPOSITE = {
+    "ch2_s1": "art/grid_ch02_06", "ch4_s1": "art/grid_ch04_08", "ch5_s1": "art/grid_ch04_08",
+    "ch6_s1": "art/grid_ch04_08", "ch7_s1": "art/grid_ch07_10", "ch8_s1": "art/grid_ch04_08",
+    "ch9_s1": "art/grid_ch09_15", "ch10_s1": "art/grid_ch09_15", "ch13_s1": "art/grid_ch13_16",
+    "ch14_s1": "art/grid_ch09_15", "ch15_s1": "art/grid_ch09_15", "ch16_s1": "art/grid_ch16_20",
+    "ch17_s1": "art/grid_ch17_20", "ch18_s1": "art/grid_ch16_20", "ch19_s1": "art/grid_ch16_20",
+    "ch20_s1": "art/grid_ch16_20", "ch21_s1": "art/grid_ch21_24", "ch22_s1": "art/grid_ch22_26",
+    "ch23_s1": "art/grid_ch22_26", "ch24_s1": "art/grid_ch22_26", "ch25_s1": "art/grid_ch25_28",
+    "ch26_s1": "art/grid_ch22_26", "ch27_s1": "art/grid_ch27_31", "ch28_s1": "art/grid_ch27_31",
+    "ch29_s1": "art/grid_ch29_32", "ch30_s1": "art/grid_ch27_31", "ch31_s1": "art/grid_ch27_31",
+    "ch32_s1": "art/ch32_splash", "ch33_s1": "art/ch33_splash"
+  };
   var artState = { key: null, token: 0, cache: {} };
+  function sceneBeat(sc) {
+    if (!sc || !sc.id) return "s1";
+    var m = String(sc.id).match(/_s(.+)$/);
+    return m ? ("s" + m[1]) : "s1";
+  }
   function updateArtPanel(sc, ch, pr) {
     var key = sc.id + "|" + (ch ? ch.num : (pr ? pr.id : "pro"));
     if (key === artState.key) return;
@@ -1978,7 +1996,38 @@
     var token = ++artState.token;
     var panel = $("artPanel"), img = $("artImg");
     if (!panel || !img || !panel.classList) return;
+    var beat = sceneBeat(sc);
+    panel.classList.remove("beat-s1", "beat-s2", "beat-s3", "beat-s3a", "beat-s3b", "beat-s4");
+    panel.classList.add("beat-" + beat);
+    // Portrait layer for the dialogue/setup beat.
+    var portraitEl = $("artPortrait");
+    if (portraitEl) {
+      if (beat === "s2") {
+        var who = null;
+        if (sc && Array.isArray(sc.blocks)) {
+          for (var bi = 0; bi < sc.blocks.length; bi++) {
+            var blk = sc.blocks[bi];
+            if (blk && blk.t === "say" && blk.who && Object.prototype.hasOwnProperty.call(PORTRAIT_ART, blk.who)) { who = blk.who; break; }
+          }
+        }
+        if (who) {
+          portraitEl.style.backgroundImage = "url('art/portraits/" + PORTRAIT_ART[who] + "_calm.jpg')";
+          portraitEl.hidden = false;
+          portraitEl.classList.add("has-img");
+        } else {
+          portraitEl.hidden = true;
+          portraitEl.classList.remove("has-img");
+          portraitEl.style.backgroundImage = "";
+        }
+      } else {
+        portraitEl.hidden = true;
+        portraitEl.classList.remove("has-img");
+        portraitEl.style.backgroundImage = "";
+      }
+    }
     var bases = ["art/" + sc.id];
+    // Wire pre-composited 2x2 grid / splash art via the lookup table above.
+    if (sc && Object.prototype.hasOwnProperty.call(ART_COMPOSITE, sc.id)) bases.unshift(ART_COMPOSITE[sc.id]);
     if (ch) {
       var n = Number(ch.num);
       bases.push("art/ch" + (n < 10 ? "0" + n : String(n)));

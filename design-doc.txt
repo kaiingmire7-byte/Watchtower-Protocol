@@ -1025,7 +1025,7 @@ Choice — Who do you back up first?
    * Fail (Complication): The jamming pulse scorches the bay bulkhead and drops Hal hard onto the catwalk. (-2 HP → unlocks Scene 3B)
 * 3. Cut Corners — Override the Watchtower Power Grid (Tactics DC 12) — Dump auxiliary power straight into both relays at once, risking life-support brownouts across the outer ring.
    * Success: Both clear simultaneously, though the deck lights drop dead red. (+1 Orange, +1 Pragmatist, -5% League Trust → unlocks Scene 3A)
-   * Fail (Complication): Overload trips the docking clamps, throwing sparks across the med-bay corridor. (Triggers Civilian / Crew Counter-Offer below → unlocks Scene 3B)
+   * Fail (Complication): Overload trips the docking clamps, throwing sparks across the med-bay corridor. (→ unlocks Scene 3B)
 * 4. Table-Talk / Improv (Spend 1 Surge or Composure/Clout DC 12) — Patch J'onn onto the open channel to synchronize your timing with whoever you're saving. (Removes any Scene 3B opening penalty and grants +1 on Scene 3.)
 ________________
 

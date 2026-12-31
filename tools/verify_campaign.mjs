@@ -652,6 +652,11 @@ note(`content: ${optionCount} options (${checkOptionCount} with checks, ${checkO
     };
     walkSay({ chapters, prologues });
     for (const name of portraitFiles) if (markedPortraits.has(name)) used.add("portraits/" + name);
+    // Custom art references wired in app.js (e.g. composite images).
+    for (const m of appSrc.matchAll(/art\/([A-Za-z0-9_\-]+)/g)) {
+      const hit = resolveArt([m[1]]);
+      if (hit) used.add(hit);
+    }
     for (const name of artFiles) if (!used.has(name)) err(`art file is never used in the game: art/${name}`);
     for (const name of portraitFiles) if (!used.has("portraits/" + name)) err(`portrait is never used in the game: art/portraits/${name}`);
     note(`art usage: ${used.size} of ${artFiles.size + portraitFiles.length} image files are used by scenes, chapters, prologues, or dialogue`);
