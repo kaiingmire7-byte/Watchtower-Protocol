@@ -17,6 +17,14 @@
   DATA.chapters = flatten(DATA.chapters).sort(function (a, b) { return a.num - b.num; });
   DATA.prologues = flatten(DATA.prologues);
 
+  // Campaign shape (derived from data so the engine stays generic across the 100 issues).
+  var MAX_ISSUE = 100;
+  DATA.chapters.forEach(function (ch) { MAX_ISSUE = Math.max(MAX_ISSUE, Number(ch.num) || 0); });
+  var LEDGER_SCENE = "ch100_s1";
+  DATA.chapters.forEach(function (ch) { if (ch.next === "__ledger__") LEDGER_SCENE = ch.start; });
+  var FIRST_SCENE = (DATA.prologues[0] && DATA.prologues[0].start) || (DATA.chapters[0] && DATA.chapters[0].start) || "";
+  function isLedgerScene(sc) { return !!(sc && (sc.ledger === true || sc.id === LEDGER_SCENE)); }
+
   var STATS = ["Impact", "Reflex", "Resilience", "Tactics", "Composure", "Clout"];
   var STAT_HINT = { Impact: "STR", Reflex: "DEX", Resilience: "CON", Tactics: "INT", Composure: "WIS", Clout: "CHA" };
   var STAT_BLURB = {
@@ -53,125 +61,20 @@
     "Sonic / Resonance Pulse": { powerStats: ["Composure"], signature: "Harmonic Shatter", desc: "Control sound. Shatter armor from inside." }
   };
 
-  // Concrete per-archetype action copy for options whose data has no `arch` clause map.
-  // Key = sceneId + "#" + option index (0-based) in data.
-  var ARCH_EXTRA = {
-    "ch2_s2#1": {
-      "Radiation / Spectrum Control": "flashes the dock floodlights white and blinds the crew before a hand reaches a weapon",
-      "Magnetism": "rips every pistol and rifle across the dock into a steel crate",
-      "Gravity / Telekinesis": "pins the crew flat to the dock floor before they can reach the beacon",
-      "Density Shifting": "phases through the crate stack and drops the lead gunman before he can fire",
-      "Bio-Signal / Neural Static": "locks every trigger finger stiff until the crew lets go",
-      "Thermal / Heat Siphon": "freezes the gun slides and the beacon's power cell solid",
-      "Elasticity / Kinetic Rubber": "whips the weapons crate clear across the dock in one rebound",
-      "Sonic / Resonance Pulse": "hits a tight pitch that drops the crew to their knees clutching their ears"
-    },
-    "ch2_s3#0": {
-      "Radiation / Spectrum Control": "dials the core's glow down behind a tight shield of bent light until it goes dark",
-      "Magnetism": "pulls the core's firing pin straight out through the housing seam",
-      "Gravity / Telekinesis": "crushes the core's spin to a halt inside its own housing",
-      "Density Shifting": "phases a hand through the sealed housing and pulls the core's fuse",
-      "Bio-Signal / Neural Static": "jams the core's control board with a quiet neural pulse",
-      "Thermal / Heat Siphon": "siphons the core's heat in one slow breath until it cools dead",
-      "Elasticity / Kinetic Rubber": "threads a thin rubber strand through the seam and snaps the fuse clean",
-      "Sonic / Resonance Pulse": "rings the housing at one precise pitch that kills the core's hum"
-    },
-    "ch3_s2#0": {
-      "Radiation / Spectrum Control": "bends the leaking gas into a tight harmless shimmer and clamps the vent",
-      "Magnetism": "slams the vent's steel shutter shut and holds it with a magnetic pull",
-      "Gravity / Telekinesis": "pins the gas cloud to the floor in a heavy well until the vent seals",
-      "Density Shifting": "phases a hand into the valve housing and turns the intake shut from inside",
-      "Bio-Signal / Neural Static": "sends a steady static pulse down the vent line to trip its safety lock",
-      "Thermal / Heat Siphon": "flash-freezes the leak solid and seals the crack in a ring of ice",
-      "Elasticity / Kinetic Rubber": "stretches a rubber seal across the vent mouth and snaps it airtight",
-      "Sonic / Resonance Pulse": "pops the valve's pressure lock with one short harmonic tap"
-    },
-    "ch5_s3#0": {
-      "Radiation / Spectrum Control": "flashes the Talon's lenses white and sends him stumbling into a clear lane",
-      "Magnetism": "pulls the Talon's blade and belt buckles tight to the nearest shelf frame",
-      "Gravity / Telekinesis": "adds weight to the Talon's boots so his lunge dies on the rug",
-      "Density Shifting": "phases through a shelf, turns solid in his path, and stops him cold",
-      "Bio-Signal / Neural Static": "jams the Talon's wrist a half-beat before his next swing",
-      "Thermal / Heat Siphon": "chills the damp air around the Talon until his fingers stiffen",
-      "Elasticity / Kinetic Rubber": "rebounds off a shelf column and trips the Talon flat into an open aisle",
-      "Sonic / Resonance Pulse": "hits a low chord that rattles the Talon's balance and stalls his charge"
-    },
-    "ch24_s2#2": {
-      "Radiation / Spectrum Control": "strobes the commander's visor and slides past him while he flinches",
-      "Magnetism": "yanks the commander's belt rig toward the bulkhead and breaks his stance",
-      "Gravity / Telekinesis": "tugs the commander off-balance with a sideways well while your ring carries you wide",
-      "Density Shifting": "phases through the bulkhead and comes out right behind the commander's beacon",
-      "Bio-Signal / Neural Static": "scrambles the commander's targeting link for one long second",
-      "Thermal / Heat Siphon": "freezes the deck slick under the commander's boots and skates past him",
-      "Elasticity / Kinetic Rubber": "slingshots off the doorframe, pulling the commander's eyes left while your ring goes right",
-      "Sonic / Resonance Pulse": "cracks a sharp note across the commander's audio feed so he turns the wrong way"
-    },
-    "ch26_s1#0": {
-      "Radiation / Spectrum Control": "folds a tight spectrum shield around your mind and cuts the Reach carrier dead",
-      "Magnetism": "grounds the override through your own magnetic field like a lightning rod",
-      "Gravity / Telekinesis": "pins your own body heavy to the deck and refuses the override's pull",
-      "Density Shifting": "turns your body solid as stone so the Reach signal has nothing to move",
-      "Bio-Signal / Neural Static": "rewrites the incoming signal into static and feeds it back down the line",
-      "Thermal / Heat Siphon": "burns the override out of your nerves with a slow siphon of heat",
-      "Elasticity / Kinetic Rubber": "absorbs the override's pulse and rebounds it harmlessly through your ring",
-      "Sonic / Resonance Pulse": "hums one flat note inside your skull until the Reach frequency cancels out"
-    },
-    "ch26_s2#2": {
-      "Radiation / Spectrum Control": "bends a corridor of light and slides behind the breach shield unseen",
-      "Magnetism": "shoves off the shaft's steel walls with a magnetic pull and drops in behind the squad",
-      "Gravity / Telekinesis": "reverses gravity for two heartbeats and falls upward behind their shield",
-      "Density Shifting": "phases through the shaft wall and turns solid behind the squad's shield",
-      "Bio-Signal / Neural Static": "fogs the squad's visor feeds with static as you drop past their blind side",
-      "Thermal / Heat Siphon": "freezes a handhold on the shaft wall and swings behind the shield",
-      "Elasticity / Kinetic Rubber": "stretches from one shaft rail to the other and slings behind the shield",
-      "Sonic / Resonance Pulse": "throws a soft echo off the far wall and slips behind the squad while they turn to it"
-    },
-    "ch28_s2#1": {
-      "Radiation / Spectrum Control": "times a tight spectrum catch to every ripple she redirects",
-      "Magnetism": "pulls the loose ripples onto one steel rigging line she can seal",
-      "Gravity / Telekinesis": "holds the stray ripples in a small well until her spell closes over them",
-      "Density Shifting": "phases your arm into the ripple and turns solid to catch it clean",
-      "Bio-Signal / Neural Static": "senses her spell's rhythm and matches each pulse with a steady static hum",
-      "Thermal / Heat Siphon": "siphons the cold-air ripple into your ring hand and balances it out",
-      "Elasticity / Kinetic Rubber": "stretches with her timing and rebounds each ripple back into the circle",
-      "Sonic / Resonance Pulse": "echoes her incantation at the same pitch so the stray ripples fall into line"
-    },
-    "ch29_s2#2": {
-      "Radiation / Spectrum Control": "bends the Reach wavelength into harmless moonlight and lets the Green take hold",
-      "Magnetism": "pulls the alien frequency out through the iron in your blood and into the earth",
-      "Gravity / Telekinesis": "lets the Reach pulse fall heavy and sink harmlessly into the swamp floor",
-      "Density Shifting": "phases the alien wire out of your body and lets it fall through the roots",
-      "Bio-Signal / Neural Static": "lets the Green rewrite your pulse until the Reach frequency has nothing left to grip",
-      "Thermal / Heat Siphon": "drains the Reach's hot hum into the cold spring water until it goes silent",
-      "Elasticity / Kinetic Rubber": "lets the alien wire stretch thin and snap clean against the roots",
-      "Sonic / Resonance Pulse": "matches the Green's heartbeat note until the Reach frequency goes quiet"
-    },
-    "ch30_s2#0": {
-      "Radiation / Spectrum Control": "matches your clean spectrum to the golden rings until their light lines up dead still",
-      "Magnetism": "pulls the drifting rings into a perfect magnetic circle around the astrolabe",
-      "Gravity / Telekinesis": "settles each ring into a calm orbit that mirrors Fate's golden geometry",
-      "Density Shifting": "turns your hands solid and guides each ring into its slot with a steady touch",
-      "Bio-Signal / Neural Static": "steadies your pulse to the astrolabe's rhythm so every ring locks in step",
-      "Thermal / Heat Siphon": "balances the cold and heat in the room until the rings stop trembling",
-      "Elasticity / Kinetic Rubber": "stretches a thin strand between the rings and eases them into alignment",
-      "Sonic / Resonance Pulse": "sounds one clean note that brings every ring to rest at the same pitch"
-    }
-  };
-
   // Achievements: unlocked into state.achievements and mirrored to the Trophy Log.
   var ACHIEVEMENTS = [
-    { id: "origin_story", name: "Origin Story", group: "Story", desc: "Complete your Origin Prologue and step into Chapter 1." },
-    { id: "clean_alley_intercept", name: "Clean Alley Intercept", group: "Story", desc: "Clear Chapter 1 Scene 2 cleanly and reach Scene 3A." },
-    { id: "first_night_out", name: "First Night Out", group: "Story", desc: "Clear Chapter 1 and reach Chapter 2." },
-    { id: "watchtower_arrival", name: "On the Watchtower Deck", group: "Story", desc: "Reach Chapter 11: The Watchtower." },
-    { id: "tower_of_babel_survivor", name: "Tower of Babel Survivor", group: "Story", desc: "Survive Chapter 12: Tower of Babel and reach Chapter 13." },
-    { id: "darkseid_survivor", name: "Darkseid Is... Survived", group: "Story", desc: "Clear Chapter 32 and reach Chapter 33: The Final Choice." },
-    { id: "tier2_breakthrough", name: "Tier 2 Breakthrough", group: "Story", desc: "Reach Power Control Tier 2 in Chapter 7." },
-    { id: "tier5_apex", name: "Tier 5 Apex", group: "Story", desc: "Reach Power Control Tier 5 in Chapter 31." },
-    { id: "ring_lock", name: "Ring Lock", group: "Story", desc: "Accept your Lantern Ring in Chapter 23." },
-    { id: "scene_3a_clear", name: "Clean Entry (3A)", group: "Branches", desc: "Reach any Scene 3A branch after a clean Scene 2." },
-    { id: "scene_3b_clear", name: "Rough Landing (3B)", group: "Branches", desc: "Reach any Scene 3B branch after a rough Scene 2." },
-    { id: "both_branches", name: "Both Sides of the Story", group: "Branches", desc: "See both a 3A branch and a 3B branch." },
+    { id: "origin_story", name: "Origin Story", group: "Story", desc: "Complete your Origin Prologue and step into Issue 2." },
+    { id: "clean_alley_intercept", name: "Clean Entry", group: "Story", desc: "Clear Issue 3 Scene 1 cleanly and reach Scene 2A." },
+    { id: "first_night_out", name: "First Night Out", group: "Story", desc: "Clear Issue 2 and reach Issue 3." },
+    { id: "watchtower_arrival", name: "On the Watchtower Deck", group: "Story", desc: "Reach Issue 24: Eyes on the Sky." },
+    { id: "tower_of_babel_survivor", name: "Tower of Babel Survivor", group: "Story", desc: "Survive Tower of Babel and reach Issue 29: Fallout." },
+    { id: "darkseid_survivor", name: "Darkseid Is... Survived", group: "Story", desc: "Clear Issue 98 and reach Issue 99: The Last Choice." },
+    { id: "tier2_breakthrough", name: "Tier 2 Breakthrough", group: "Story", desc: "Reach Power Control Tier 2 in Issue 12." },
+    { id: "tier5_apex", name: "Tier 5 Apex", group: "Story", desc: "Reach Power Control Tier 5 in Issue 66." },
+    { id: "ring_lock", name: "Ring Lock", group: "Story", desc: "Accept your Lantern Ring in Issue 49: Ring Lock." },
+    { id: "scene_3a_clear", name: "Clean Entry (2A)", group: "Branches", desc: "Reach any Scene 2A branch after a clean Scene 1." },
+    { id: "scene_3b_clear", name: "Rough Landing (2B)", group: "Branches", desc: "Reach any Scene 2B branch after a rough Scene 1." },
+    { id: "both_branches", name: "Both Sides of the Story", group: "Branches", desc: "See both a 2A branch and a 2B branch." },
     { id: "counter_offer_saved", name: "Last-Second Save", group: "Branches", desc: "Spend a Heroic Surge to save a failed Counter-Offer." },
     { id: "ending_paragon", name: "Paragon", group: "Endings", desc: "Reach THE PARAGON ending." },
     { id: "ending_wildcard", name: "Wildcard", group: "Endings", desc: "Reach THE WILDCARD ending." },
@@ -192,86 +95,8 @@
   ];
   var DEFAULT_ASSIGN = { Impact: "p3", Tactics: "p2", Reflex: "p1a", Resilience: "p1b", Composure: "z", Clout: "m1" };
 
-  var FLAG_META = {
-    // Casualties & injuries
-    clerk_critical: { kind: "casualty", ch: 1, label: "Corner-store clerk left in critical condition" },
-    dockworker_dead: { kind: "casualty", ch: 2, label: "Harbor dockworker killed by the cobalt arc" },
-    narrows_casualties: { kind: "casualty", ch: 3, label: "Narrows commuters lost in the fear-gas stampede" },
-    clinic_loss: { kind: "casualty", ch: 3, label: "East End clinic lost ventilators" },
-    nml_casualty: { kind: "casualty", ch: 4, label: "East End clinic patient lost in the breach" },
-    alfred_hurt: { kind: "casualty", ch: 5, label: "Alfred Pennyworth injured by the Talon" },
-    ch6_railyard_casualty: { kind: "casualty", ch: 6, label: "Rail-yard dockworker caught in the sting" },
-    ch7_contact_hurt: { kind: "casualty", ch: 7, label: "Old-neighborhood contact hurt by debris" },
-    ch8_hub_casualty: { kind: "casualty", ch: 8, label: "Transit Hub commuters hit by shrapnel" },
-    ch9_plaza_casualty: { kind: "casualty", ch: 9, label: "Downtown Plaza crowd caught in the blast" },
-    ch10_dome_casualty: { kind: "casualty", ch: 10, label: "Metropolis street shelter hit under the dome" },
-    ch12_grid_casualty: { kind: "casualty", ch: 12, label: "Utility crew hurt by the grid overload" },
-    ch13_bridge_casualty: { kind: "casualty", ch: 13, label: "Bridge crew caught in the Cold/Speed fight" },
-    ch14_grodd_casualty: { kind: "casualty", ch: 14, label: "Tunnel crew hurt in the psychic undertow" },
-    ch15_depot_casualty: { kind: "casualty", ch: 15, label: "Depot crew caught in the temporal arc" },
-    ch16_museum_casualty: { kind: "casualty", ch: 16, label: "Museum guards hurt in the Cheetah raid" },
-    ch17_border_casualty: { kind: "casualty", ch: 17, label: "Amazon border guard hurt at the causeway" },
-    ch18_temple_casualty: { kind: "casualty", ch: 18, label: "Temple guard hurt in the Ares breach" },
-    ch19_outpost_casualty: { kind: "casualty", ch: 19, label: "Outpost divers lost in Manta's strike" },
-    ch20_council_casualty: { kind: "casualty", ch: 20, label: "Atlantean council guard hurt in the breach" },
-    ch21_trench_casualty: { kind: "casualty", ch: 21, label: "Trench salvage crew caught in the swarm" },
-    ch22_airfield_casualty: { kind: "casualty", ch: 22, label: "Ferris Airfield ground crew hurt" },
-    ch23_pier_casualty: { kind: "casualty", ch: 23, label: "Seawall bystanders hit by falling stone" },
-    ch24_airspace_casualty: { kind: "casualty", ch: 24, label: "Airliner forced down off Coast City" },
-    ch25_deck_casualty: { kind: "casualty", ch: 25, label: "Watchtower technicians hurt by the relay arc" },
-    ch26_spine_casualty: { kind: "casualty", ch: 26, label: "Watchtower engineer lost in the boarding breach" },
-    ch27_orbit_casualty: { kind: "casualty", ch: 27, label: "Orbital evacuation crew caught in the debris" },
-    ch28_stage_casualty: { kind: "casualty", ch: 28, label: "Stage audience hurt by falling rigging" },
-    ch29_bayou_casualty: { kind: "casualty", ch: 29, label: "Bayou guide lost to the synthetic blight" },
-    ch31_ring_casualty: { kind: "casualty", ch: 31, label: "Evacuation crew lost at the Boom Tube rim" },
-    ch32_ally_casualty: { kind: "casualty", ch: 32, label: "Allied strike team lost against Darkseid" },
-
-    // Intel & flags
-    ch2_boat_beacon: { kind: "intel", ch: 2, label: "Bat-tracer planted on the courier boat" },
-    ch4_beacon_live: { kind: "intel", ch: 4, label: "Left a supply-drop beacon live" },
-    ch6_traced_drop: { kind: "intel", ch: 6, label: "Pulled Jason's dead-drop frequency" },
-    ch8_relay_mapped: { kind: "intel", ch: 8, label: "Mapped the transit-hub relay pattern" },
-    ch9_power_line_spotted: { kind: "intel", ch: 9, label: "Spotted the hidden plaza power line" },
-    ch9_collar_mapped: { kind: "intel", ch: 9, label: "Mapped Metallo's Kryptonite collar" },
-    ch10_tether_mapped: { kind: "intel", ch: 10, label: "Mapped the Brainiac probe tether" },
-    ch10_node_spoofed: { kind: "intel", ch: 10, label: "Spoofed the collector node" },
-    ch11_echo_spotted: { kind: "intel", ch: 11, label: "Spotted the Watchtower relay echo" },
-    ch12_ras_trace: { kind: "intel", ch: 12, label: "Preserved Ra's al Ghul's cold-storage trace" },
-    ch13_grid_mapped: { kind: "intel", ch: 13, label: "Mapped the Rogues' three-block grid" },
-    ch14_relay_traced: { kind: "intel", ch: 14, label: "Traced Grodd's relay harmonics" },
-    ch15_rig_spotted: { kind: "intel", ch: 15, label: "Spotted the tachyon rig trigger" },
-    ch16_vault_read: { kind: "intel", ch: 16, label: "Read the museum vault seal" },
-    ch16_collar_cracked: { kind: "intel", ch: 16, label: "Cracked Cheetah's collar signal" },
-    ch17_beacon_spotted: { kind: "intel", ch: 17, label: "Spotted the border breaker beacon" },
-    ch17_buoy_mapped: { kind: "intel", ch: 17, label: "Mapped the Themyscira buoy line" },
-    ch18_spike_spotted: { kind: "intel", ch: 18, label: "Spotted the bronze spike relay" },
-    ch18_relay_cut: { kind: "intel", ch: 18, label: "Cut Ares's war relay" },
-    ch19_ping_mapped: { kind: "intel", ch: 19, label: "Mapped the Trench salvage pings" },
-    ch19_divers_cut: { kind: "intel", ch: 19, label: "Cut Manta's diver line" },
-    ch20_council_swayed: { kind: "intel", ch: 20, label: "Swayed the Atlantean council" },
-    ch20_gate_mapped: { kind: "intel", ch: 20, label: "Mapped the Atlantis gate path" },
-    ch21_vault_mapped: { kind: "intel", ch: 21, label: "Mapped the Alloy Vault depth" },
-    ch22_probe_tracked: { kind: "intel", ch: 22, label: "Tracked the Qwardian probe" },
-    ch23_pylon_mapped: { kind: "intel", ch: 23, label: "Mapped the suppression pylon" },
-    ch24_beacon_mapped: { kind: "intel", ch: 24, label: "Mapped the Reach command beacon" },
-    ch25_vector_locked: { kind: "intel", ch: 25, label: "Locked the four-trail vector" },
-    ch25_override_mapped: { kind: "intel", ch: 25, label: "Mapped the dormant override kill-frequency" },
-    ch26_vector_mapped: { kind: "intel", ch: 26, label: "Mapped the invasion command vector" },
-    ch27_gap_mapped: { kind: "intel", ch: 27, label: "Mapped the command-beacon gap" },
-    ch28_seam_mapped: { kind: "intel", ch: 28, label: "Mapped the reality seam" },
-    ch29_blight_spotted: { kind: "intel", ch: 29, label: "Spotted the synthetic blight in the Green" },
-    ch30_echo_read: { kind: "intel", ch: 30, label: "Read the Order echo before sealing" },
-    ch30_loud_seal: { kind: "intel", ch: 30, label: "Sealed the breach quietly" },
-    ch31_anchors_mapped: { kind: "intel", ch: 31, label: "Mapped the Boom Tube anchors" },
-    ch32_omega_mapped: { kind: "intel", ch: 32, label: "Mapped Darkseid's Omega Beam telemetry" },
-    ch33_backdoor_spotted: { kind: "intel", ch: 33, label: "Spotted the Reach's backdoor trap" },
-
-    // Secrets kept (Ch 11 Bruce Trust Audit)
-    "secrets.ch1_hid_flicker": { kind: "secret", ch: 1, label: "Hid that the jammer made your powers flicker" },
-    "secrets.ch2_hid_core_match": { kind: "secret", ch: 2, label: "Hid that the cobalt core locked onto your signature" }
-  };
-
-  var OLD_SCENES = { ch1_intro: "ch1_s1", ch1_beacon: "ch1_s2", ch1_aftermath: "ch1_s3", ch2_watchtower: "ch2_s1", slice_end: "ch2_s4" };
+  // Ledger flag registry (casualty / intel / secret) generated from the Master Bible.
+  var FLAG_META = window.WP_FLAGS || {};
 
   // -----------------------------------------------------------------------------------
   // Indexes & state
@@ -291,7 +116,7 @@
   function freshState() {
     return {
       // existing keys (kept with the same names/types)
-      sceneId: "pro_relic_1", hp: 12, maxHp: 12, surges: 2, maxSurges: 2,
+      sceneId: FIRST_SCENE, hp: 12, maxHp: 12, surges: 2, maxSurges: 2,
       leagueTrust: 25, nightwingBond: 50, powerTier: 1,
       stats: { Impact: 0, Reflex: 0, Resilience: 0, Tactics: 0, Composure: 0, Clout: 0 },
       lantern: { Green: 0, Blue: 0, Yellow: 0, Red: 0, Indigo: 0, Orange: 0, Violet: 0 },
@@ -301,12 +126,12 @@
       profile: { heroName: "", civilianName: "", origin: "", archetype: "", originFlag: "" },
       temperament: { Paragon: 0, Pragmatist: 0, Ruthless: 0 },
       flags: {},
-      secrets: { ch1_hid_flicker: false, ch2_hid_core_match: false },
+      secrets: {},
       lockedRing: null, ringOverride: false, ringInfo: null, ringAccepted: false,
       ending: null, ledger: null,
       chapterNum: 0, prevSceneId: null,
       activeMods: [], hpDelay: [], requireSurge: [],
-      s3Opening: { bonus: 0, dc: 0 }, suppressB3: false,
+      suppressB2: false,
       entered: {}, improvUsed: {}, pendingOffer: null, tierNotice: null, patchNotice: null,
       // new systems: persistent achievements + story flowchart history + pending reaction beat
       achievements: {},
@@ -404,7 +229,8 @@
     s.temperament = Object.assign({}, base.temperament, saved.temperament || {});
     s.secrets = Object.assign({}, base.secrets, saved.secrets || {});
     s.flags = Object.assign({}, saved.flags || {});
-    s.s3Opening = Object.assign({}, base.s3Opening, saved.s3Opening || {});
+    if (typeof s.suppressB2 !== "boolean") s.suppressB2 = false;
+    if (!s.secrets || typeof s.secrets !== "object") s.secrets = {};
     s.entered = Object.assign({}, saved.entered || {});
     s.improvUsed = Object.assign({}, saved.improvUsed || {});
     s.achievements = Object.assign({}, saved.achievements || {});
@@ -420,22 +246,24 @@
     if (!Array.isArray(s.hpDelay)) s.hpDelay = [];
     if (!Array.isArray(s.requireSurge)) s.requireSurge = [];
     if (typeof saved.created === "undefined") {
-      if (saved.sceneId && OLD_SCENES[saved.sceneId]) {
-        // Legacy vertical-slice save from the earlier build: keep meters, continue at the mapped scene.
-        s.created = true;
+      // Legacy save from before hero creation: keep meters and resume at the matching issue start.
+      s.created = !!saved.sceneId;
+      if (s.created) {
         s.profile = Object.assign({}, s.profile, { heroName: "Polarity", civilianName: "Marcus Vance", origin: "Alien Relic", archetype: "Magnetism", originFlag: "relic" });
         s.flags = Object.assign({ origin: "relic" }, s.flags);
-        s.sceneId = OLD_SCENES[saved.sceneId];
-        var legacyCh = /^ch(\d+)_/.exec(s.sceneId);
+        var legacyCh = /^ch(\d+)_/.exec(saved.sceneId);
         s.chapterNum = legacyCh ? Number(legacyCh[1]) : 1;
-      } else {
-        s.created = false;
       }
     }
     if (s.created) {
       if (!SCENE_INDEX[s.sceneId]) {
-        var po = PROLOGUE_BY_ORIGIN[s.profile.origin] || DATA.prologues[0];
-        s.sceneId = po ? po.start : "ch1_s1";
+        // Save from an older campaign layout: jump to the matching issue start (or the prologue).
+        var migCh = CHAPTER_BY_NUM[Number(s.chapterNum)];
+        if (Number(s.chapterNum) >= 2 && migCh) s.sceneId = migCh.start;
+        else {
+          var po = PROLOGUE_BY_ORIGIN[s.profile.origin] || DATA.prologues[0];
+          s.sceneId = po ? po.start : FIRST_SCENE;
+        }
       }
       if (!ARCHETYPES[s.profile.archetype]) s.profile.archetype = "Magnetism";
     }
@@ -497,8 +325,14 @@
   }
   function condMet(w) {
     if (!w) return true;
+    if (w.always) return true;
+    if (w.notFlag) return !state.flags[w.notFlag];
+    if (w.notSecret) return !state.secrets[w.notSecret];
     if (w.origin) return state.profile.origin === w.origin;
-    if (w.flag) return !!state.flags[w.flag];
+    if (w.flag) {
+      if (w.eq !== undefined) return String(state.flags[w.flag] == null ? "" : state.flags[w.flag]) === String(w.eq);
+      return !!state.flags[w.flag];
+    }
     if (w.secret) return !!state.secrets[w.secret];
     if (w.anySecrets) return w.anySecrets.some(function (s) { return !!state.secrets[s]; });
     if (w.anyFlags) return w.anyFlags.some(function (f) { return !!state.flags[f]; });
@@ -506,7 +340,7 @@
   }
   function scopeOf(scene) {
     var n = String(scene.num || "1");
-    if (n === "3A" || n === "3B" || n === "3") return "S3";
+    if (n === "2A" || n === "2B") return "S2";
     return "S" + n;
   }
   function scopeLabel(scope) {
@@ -541,7 +375,11 @@
   function personalize(text) {
     var s = String(text == null ? "" : text);
     var a = state.profile.archetype;
-    if (a) s = s.replace(/\byour (?:Power )?[Aa]rchetype\b/g, "your " + a);
+    if (a) s = s.replace(/\byour (?:own )?(?:Power )?[Aa]rchetype\b/g, "your " + a);
+    var hero = String(state.profile.heroName || "").trim() || "rookie";
+    s = s.replace(/\{hero\}/gi, hero);
+    var civ = String(state.profile.civilianName || "").trim();
+    if (civ) s = s.replace(/\{civilian\}/gi, civ);
     return s;
   }
   function capFirst(s) {
@@ -554,20 +392,15 @@
     c = c.replace(/[.!?]+$/, "");
     return capFirst(c) + ".";
   }
-  function archClauseFor(option, sc) {
+  function archClauseFor(option) {
     var a = state.profile.archetype;
     if (!a) return "";
     if (option && option.success && option.success.arch && option.success.arch[a]) return String(option.success.arch[a]).trim();
-    if (sc && option) {
-      var oi = (sc.options || []).indexOf(option);
-      var extra = ARCH_EXTRA[sc.id + "#" + oi];
-      if (extra && extra[a]) return String(extra[a]).trim();
-    }
     return "";
   }
-  function archReplyLine(option, sc) {
+  function archReplyLine(option) {
     var a = archName();
-    var clause = archClauseFor(option, sc);
+    var clause = archClauseFor(option);
     if (!a || !clause) return "";
     return a + " " + String(clause).replace(/[.!?]+$/, "") + ".";
   }
@@ -577,10 +410,10 @@
     if (!a) return s;
     return s.replace(/your Archetype/ig, a).replace(/\bArchetype\b/g, a);
   }
-  function optionDescFor(o, sc) {
+  function optionDescFor(o) {
     var a = state.profile.archetype;
     var raw = String((o && o.desc) || "").trim();
-    var clause = archClauseFor(o, sc);
+    var clause = archClauseFor(o);
     if (a && clause) {
       var cs = String(clause).replace(/[.!?]+$/, "");
       if (!raw || /archetype/i.test(raw)) return a + " — " + cs + ".";
@@ -669,17 +502,17 @@
   function checkAchievements() {
     if (!state.created) return;
     var v = (state.flowchart && state.flowchart.visited) || {};
-    if (v.ch1_s1) unlockAch("origin_story");
-    if (v.ch1_s3a) unlockAch("clean_alley_intercept");
-    if (v.ch2_s1) unlockAch("first_night_out");
-    if (v.ch11_s1) unlockAch("watchtower_arrival");
-    if (v.ch13_s1) unlockAch("tower_of_babel_survivor");
-    if (v.ch33_s1) unlockAch("darkseid_survivor");
+    if (v.ch2_s1) unlockAch("origin_story");
+    if (v.ch3_s2a) unlockAch("clean_alley_intercept");
+    if (v.ch3_s1) unlockAch("first_night_out");
+    if (v.ch24_s1) unlockAch("watchtower_arrival");
+    if (v.ch29_s1) unlockAch("tower_of_babel_survivor");
+    if (v.ch99_s1) unlockAch("darkseid_survivor");
     if (Number(state.powerTier) >= 2) unlockAch("tier2_breakthrough");
     if (Number(state.powerTier) >= 5) unlockAch("tier5_apex");
     var keys = Object.keys(v);
-    var hasA = keys.some(function (id) { return /_s3a$/.test(id); });
-    var hasB = keys.some(function (id) { return /_s3b$/.test(id); });
+    var hasA = keys.some(function (id) { return /_s2a$/.test(id); });
+    var hasB = keys.some(function (id) { return /_s2b$/.test(id); });
     if (hasA) unlockAch("scene_3a_clear");
     if (hasB) unlockAch("scene_3b_clear");
     if (hasA && hasB) unlockAch("both_branches");
@@ -729,7 +562,7 @@
     return b.mod - a.mod;
   }
 
-  function adjustedOptions(check, scope, applyOpening) {
+  function adjustedOptions(check, scope) {
     var base = normalizeCheck(check) || [];
     return base.map(function (o) {
       var mod = Number(state.stats[o.stat] != null ? state.stats[o.stat] : 0);
@@ -740,10 +573,6 @@
         if (m.kind === "bonus") mod += m.delta;
         else if (m.kind === "dc") dc += m.delta;
       });
-      if (applyOpening && scope === "S3" && state.s3Opening) {
-        mod += Number(state.s3Opening.bonus || 0);
-        dc += Number(state.s3Opening.dc || 0);
-      }
       return { stat: o.stat, dc: dc, mod: mod };
     });
   }
@@ -818,8 +647,8 @@
     }
     if (fx.flags) {
       Object.keys(fx.flags).forEach(function (k) {
-        state.flags[k] = true;
-        notes.push("Flag: " + k);
+        state.flags[k] = (fx.flags[k] === undefined) ? true : fx.flags[k];
+        notes.push("Flag: " + k + (typeof fx.flags[k] === "string" ? " = " + fx.flags[k] : ""));
       });
     }
     if (fx.secrets) {
@@ -831,12 +660,6 @@
     if (fx.tier && Number(fx.tier) > Number(state.powerTier)) {
       setTier(Number(fx.tier));
       notes.push("Power Control Tier " + fx.tier);
-    }
-    if (fx.ringBoost) {
-      if (state.lockedRing) {
-        state.lantern[state.lockedRing] = (state.lantern[state.lockedRing] || 0) + fx.ringBoost;
-        notes.push("+" + fx.ringBoost + " " + state.lockedRing);
-      }
     }
     if (fx.bonus) {
       fx.bonus.forEach(function (b) {
@@ -862,17 +685,11 @@
         notes.push("Power/Impact checks in " + scopeLabel(r.scope) + " need a Surge");
       });
     }
-    if (fx.clearB3) {
-      state.suppressB3 = true;
-      if (state.s3Opening) state.s3Opening.dc = 0;
-      notes.push("Scene 3B penalty removed");
-    }
-    if (fx.clearFlaw) {
-      var cf = fx.clearFlaw;
-      state.activeMods = state.activeMods.filter(function (m) { return !(m.source === "flaw" && (m.scope === cf || m.scope === "next")); });
-      state.hpDelay = state.hpDelay.filter(function (d) { return !(d.source === "flaw" && d.scope === cf); });
-      state.requireSurge = state.requireSurge.filter(function (r) { return !(r.source === "flaw" && r.scope === cf); });
-      notes.push("Signature Flaw penalty (" + scopeLabel(cf) + " and next check) removed");
+    if (fx.clearB2) {
+      state.suppressB2 = true;
+      state.activeMods = state.activeMods.filter(function (m) { return !(m.source === "penalty" && m.scope === "S2"); });
+      state.hpDelay = state.hpDelay.filter(function (d) { return !(d.source === "penalty" && d.scope === "S2"); });
+      notes.push("Scene 2B penalty removed");
     }
     checkAchievements();
     return notes;
@@ -889,7 +706,6 @@
     if (fx.flags) Object.keys(fx.flags).forEach(function (k) { parts.push("Flag: " + k); });
     if (fx.secrets) Object.keys(fx.secrets).forEach(function (k) { parts.push("Secret: " + k); });
     if (fx.tier) parts.push("Power Tier " + fx.tier);
-    if (fx.ringBoost) parts.push("+" + fx.ringBoost + " " + (state.lockedRing || "Ring"));
     if (fx.bonus) fx.bonus.forEach(function (b) {
       parts.push(signed(b.delta) + " " + (b.stats.indexOf("*") >= 0 ? "" : statLabelFor(b.stats) + " ") + (b.scope === "next" ? "next check" : scopeLabel(b.scope) + " check"));
     });
@@ -898,8 +714,7 @@
     });
     if (fx.hpDelay) fx.hpDelay.forEach(function (d) { parts.push(signed(d.delta) + " HP from " + scopeLabel(d.scope)); });
     if (fx.requireSurge) fx.requireSurge.forEach(function (r) { parts.push("Needs a Surge in " + scopeLabel(r.scope)); });
-    if (fx.clearB3) parts.push("Removes Scene 3B penalty");
-    if (fx.clearFlaw) parts.push("Removes flaw penalty");
+    if (fx.clearB2) parts.push("Removes Scene 2B penalty");
     return parts.join(" · ");
   }
 
@@ -920,8 +735,7 @@
     state.activeMods = [];
     state.hpDelay = [];
     state.requireSurge = [];
-    state.s3Opening = { bonus: 0, dc: 0 };
-    state.suppressB3 = false;
+    state.suppressB2 = false;
     state.improvUsed = {};
     state.pendingOffer = null;
     state.tierNotice = null;
@@ -933,11 +747,11 @@
   function startChapter(ch) {
     state.chapterNum = ch.num;
     resetMission();
-    // Between missions you patch up: a small fixed recovery keeps HP meaningful through Chapter 33.
+    // Between missions you patch up: a small fixed recovery keeps HP meaningful across all 100 issues.
     var before = state.hp;
     state.hp = clamp(state.hp + PATCH_UP, 0, state.maxHp);
     if (state.hp > before) state.patchNotice = { sceneId: state.sceneId, amount: state.hp - before, text: "Between missions you patch up: +" + (state.hp - before) + " HP." };
-    logPush("=== Chapter " + ch.num + ": " + ch.title + " ===");
+    logPush("=== Issue " + ch.num + ": " + ch.title + " ===");
     if (state.patchNotice) logPush(state.patchNotice.text);
   }
 
@@ -965,7 +779,7 @@
     var ref = getRef(state.sceneId);
     if (!ref) {
       var po = PROLOGUE_BY_ORIGIN[state.profile.origin] || DATA.prologues[0];
-      state.sceneId = po ? po.start : (DATA.chapters[0] ? DATA.chapters[0].start : "ch1_s1");
+      state.sceneId = po ? po.start : FIRST_SCENE;
       ref = getRef(state.sceneId);
       if (!ref) return;
     }
@@ -991,8 +805,9 @@
         }
         (sc.blocks || []).forEach(function (b) {
           if (b.when && b.fx && condMet(b.when)) {
-            var n = applyFx(b.fx, "cond");
-            if (n.length) logPush("Carryover (" + sc.label + "): " + n.join(", "));
+            if (b.penalty && state.suppressB2) { logPush("Carryover (" + sc.label + "): Scene 2B penalty suppressed."); return; }
+            var n = applyFx(b.fx, b.penalty ? "penalty" : "cond");
+            if (n.length) logPush((b.penalty ? "Penalty (" : "Carryover (") + sc.label + "): " + n.join(", "));
           }
         });
       }
@@ -1031,16 +846,20 @@
     var ch = CHAPTER_BY_NUM[state.chapterNum];
     if (!ch) { saveState(); render(); return; }
     if (ch.next === "__ledger__") return goLedger();
+    var nx = getRef(ch.next);
+    if (nx && isLedgerScene(nx.scene)) return goLedger();
     gotoScene(ch.next);
   }
 
   function goLedger() {
-    state.sceneId = "ch33_s3";
+    state.sceneId = LEDGER_SCENE;
     state.pendingOffer = null;
     state.pendingBeat = null;
-    state.entered["ch33_s3"] = true;
+    var lref = getRef(LEDGER_SCENE);
+    if (lref && lref.chapter) state.chapterNum = lref.chapter.num;
+    state.entered[LEDGER_SCENE] = true;
     if (!state.flowchart) state.flowchart = { visited: {}, choices: [], endings: {} };
-    state.flowchart.visited["ch33_s3"] = true;
+    state.flowchart.visited[LEDGER_SCENE] = true;
     if (!state.ledger) state.ledger = buildLedger();
     checkAchievements();
     saveState();
@@ -1057,15 +876,6 @@
     if (!target) return;
     if (target === "__next__") { advanceChapter(); return; }
     if (target === "__ledger__") { goLedger(); return; }
-    var dest = getRef(target);
-    if (dest && dest.scene.isShared3 && (sc.num === "3A" || sc.num === "3B")) {
-      var hasBonus = (sc.blocks || []).some(function (b) { return b.t === "text" && !b.when && /^\(Bonus:/.test((b.text || "").trim()); });
-      var hasPenalty = (sc.blocks || []).some(function (b) { return b.t === "text" && !b.when && /^\(Penalty:/.test((b.text || "").trim()); });
-      state.s3Opening = {
-        bonus: (sc.num === "3A" && hasBonus) ? 1 : 0,
-        dc: (sc.num === "3B" && hasPenalty && !state.suppressB3) ? 1 : 0
-      };
-    }
     gotoScene(target);
   }
 
@@ -1113,9 +923,10 @@
     if (b.kind === "improv" || b.kind === "ring") return "Continue";
     if (b.offerPending) return "Continue — Counter-Offer";
     if (b.next === "__ledger__") return "Continue — Final Ledger";
-    if (b.next === "__next__") return "Continue — Next Chapter";
+    if (b.next === "__next__") return "Continue — Next Issue";
     if (b.next) {
       var r = getRef(b.next);
+      if (r && r.scene && r.scene.isShared2) return "Continue — Scene 2: Action Choices";
       if (r && r.scene) return "Continue — " + (r.scene.label || "Next Scene");
     }
     return "Continue";
@@ -1192,13 +1003,14 @@
     if (!b) return;
     state.pendingBeat = null;
     if (b.kind === "endgame") {
-      var ref = getRef("ch33_s2");
+      var ref = getRef(b.sceneId);
       var e = null;
       if (ref && ref.scene && ref.scene.endgames) {
         e = ref.scene.endgames.filter(function (x) { return x.ending === b.ending; })[0] || null;
       }
       state.ending = b.ending;
-      state.ledger = buildLedger(e || { n: 0, letter: "", ending: b.ending, label: b.optionLabel, desc: "", requirement: "", check: null, outcomeBlocks: [] }, b.roll);
+      state.ledger = buildLedger(e || { n: 0, letter: "", ending: b.ending, label: b.optionLabel, desc: "", check: null, outcomeBlocks: [] }, b.roll);
+      if (b.next && b.next !== "__ledger__") { navigateTo(b.next); return; }
       goLedger();
       return;
     }
@@ -1208,7 +1020,7 @@
   }
 
   // -----------------------------------------------------------------------------------
-  // Ring selection (Chapter 23 · Section 4 rules + Section 34 script)
+  // Ring selection (Issue 49: Ring Lock)
   // -----------------------------------------------------------------------------------
   function pickRing() {
     var max = -1;
@@ -1292,10 +1104,10 @@
   // -----------------------------------------------------------------------------------
   // Choices, improv, offers, endgames
   // -----------------------------------------------------------------------------------
-  function checkBadge(option, scope, applyOpening) {
+  function checkBadge(option, scope) {
     var storyTip = "Story choice: no dice roll. Your pick applies its effects, then a reaction beat shows before the next scene.";
     if (!option.check) return { story: true, text: "Story", tip: storyTip };
-    var adj = adjustedOptions(option.check, scope, applyOpening).sort(byScore);
+    var adj = adjustedOptions(option.check, scope).sort(byScore);
     if (!adj.length) return { story: true, text: "Story", tip: storyTip };
     var uniq = [];
     adj.forEach(function (o) { if (!uniq.some(function (u) { return u.stat === o.stat && u.dc === o.dc; })) uniq.push(o); });
@@ -1322,14 +1134,13 @@
 
     var res = null, usedAdv = false, outcome = option.success, mixed = false, chosen = null;
     if (option.check) {
-      var adj = adjustedOptions(option.check, scope, true).sort(byScore);
+      var adj = adjustedOptions(option.check, scope).sort(byScore);
       if (!adj.length) { return; }
       chosen = adj[0];
       usedAdv = !!(ui.useSurge && state.surges > 0);
       if (usedAdv) state.surges -= 1;
       res = rollCheck(chosen, usedAdv);
       consumeNextMods(chosen.stat);
-      if (scope === "S3" && state.s3Opening) { state.s3Opening.bonus = 0; state.s3Opening.dc = 0; }
       ui.useSurge = false;
       if (res.passed) outcome = option.success;
       else if (option.fail) outcome = option.fail;
@@ -1339,8 +1150,15 @@
 
     var notes = applyFx(outcome.fx || {}, "choice");
     var result = res ? (mixed ? "mixed" : (res.passed ? "pass" : "fail")) : "story";
-    var outText = personalize((outcome.text || "").trim());
-    var archLine = (result === "pass" || result === "mixed" || result === "story") ? archReplyLine(option, sc) : "";
+    var condOut = null;
+    if (outcome.conds && outcome.conds.length) {
+      for (var ci = 0; ci < outcome.conds.length; ci++) {
+        if (condMet(outcome.conds[ci].when)) { condOut = outcome.conds[ci]; break; }
+      }
+    }
+    if (condOut && condOut.fx) notes = notes.concat(applyFx(condOut.fx, "choice"));
+    var outText = personalize((outcome.text || "").trim() || (condOut ? (condOut.text || "").trim() : ""));
+    var archLine = (result === "pass" || result === "mixed" || result === "story") ? archReplyLine(option) : "";
     if (archLine) outText = outText ? outText + " " + archLine : archLine;
     if (!outText) outText = personalize((option.desc || "").trim());
     if (!outText) {
@@ -1350,7 +1168,7 @@
             : "You pull it off.";
     }
 
-    var tag = ch ? ("Ch " + ch.num) : "Prologue";
+    var tag = ch ? ("Issue " + ch.num) : "Prologue";
     var title;
     if (res) {
       title = mixed
@@ -1364,18 +1182,20 @@
     var offerPending = !!(option.fail && res && !res.passed && outcome.offer && sc.counterOffer);
     var target = (outcome && outcome.next) || (option.success && option.success.next) || option.next || sceneFallbackNext;
 
+    var beatSpeaker = (!res || res.passed || mixed) && outcome.speaker
+      ? { name: outcome.speaker.name, who: outcome.speaker.who || "", code: outcome.speaker.code || "??" } : undefined;
     state.pendingBeat = buildBeat({
       kind: "option", sc: sc, optionLabel: label, result: result, title: title, reply: outText,
       notes: notes, next: offerPending ? null : target, offerPending: offerPending,
-      roll: res ? { res: res, adv: usedAdv } : null
+      roll: res ? { res: res, adv: usedAdv } : null, speaker: beatSpeaker
     });
     if (offerPending) {
       state.pendingOffer = { sceneId: sc.id, next: outcome.next || option.next || sceneFallbackNext || null, label: label };
     }
     if (res && res.crit) unlockAch("natural_twenty");
-    recordChoice(sc.id, "option", label, res ? (res.passed ? "PASS" : "FAIL") : "STORY", target, oi);
+    recordChoice(sc.id, "option", label, res ? (mixed ? "MIXED" : res.passed ? "PASS" : "FAIL") : "STORY", target, oi);
     if (res) {
-      logPush(tag + " · " + option.label + ": " + (res.passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
+      logPush(tag + " · " + option.label + ": " + (mixed ? "MIXED" : res.passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
     } else {
       logPush(tag + " · " + option.label + ": choice" + (notes.length ? " → " + notes.join(", ") : ""));
     }
@@ -1398,7 +1218,7 @@
       usedSurge = true;
     } else {
       if (imp.check) {
-        var adj = adjustedOptions(imp.check, scope, false).sort(byScore);
+        var adj = adjustedOptions(imp.check, scope).sort(byScore);
         chosen = adj[0];
         res = rollCheck(chosen, false);
         consumeNextMods(chosen.stat);
@@ -1424,9 +1244,9 @@
     if (res && res.crit) unlockAch("natural_twenty");
     recordChoice(sc.id, "improv", usedSurge ? "Table-Talk (1 Surge)" : "Table-Talk / Improv", passed ? "PASS" : "FAIL", null, -1);
     if (usedSurge) {
-      logPush((ref.chapter ? "Ch " + ref.chapter.num : "Prologue") + " · " + sc.label + " · Table-Talk (Surge): " + notes.join(", "));
+      logPush((ref.chapter ? "Issue " + ref.chapter.num : "Prologue") + " · " + sc.label + " · Table-Talk (Surge): " + notes.join(", "));
     } else if (res) {
-      logPush((ref.chapter ? "Ch " + ref.chapter.num : "Prologue") + " · " + sc.label + " · Table-Talk: " + (passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
+      logPush((ref.chapter ? "Issue " + ref.chapter.num : "Prologue") + " · " + sc.label + " · Table-Talk: " + (passed ? "PASS" : "FAIL") + " (" + res.total + " vs DC " + res.dc + ")" + (notes.length ? " → " + notes.join(", ") : ""));
     }
     checkAchievements();
     saveState(); render();
@@ -1459,22 +1279,52 @@
     } else {
       recordChoice(sc.id, "offer", o.kind + " Counter-Offer · Roll Stands", "FAIL", next, -1);
     }
-    logPush((ref.chapter ? "Ch " + ref.chapter.num : "Prologue") + " · " + sc.label + " · " + o.kind + " Counter-Offer: " + (isSave ? "Surge spent" : "roll stands") + (notes.length ? " → " + notes.join(", ") : ""));
+    logPush((ref.chapter ? "Issue " + ref.chapter.num : "Prologue") + " · " + sc.label + " · " + o.kind + " Counter-Offer: " + (isSave ? "Surge spent" : "roll stands") + (notes.length ? " → " + notes.join(", ") : ""));
     checkAchievements();
     saveState(); render(); scrollTop();
   }
 
+  // Endgame eligibility: each ending depends on the run (League Trust, temperament, casualties).
+  function endgameStatus(e) {
+    var ending = e && e.ending ? String(e.ending) : "";
+    var trust = Number(state.leagueTrust || 0);
+    var dom = dominantTemperament(state.temperament || {}, true);
+    var casualties = 0;
+    Object.keys(state.flags || {}).forEach(function (k) {
+      if (state.flags[k] && FLAG_META[k] && FLAG_META[k].kind === "casualty") casualties += 1;
+    });
+    var label = dom || "neutral";
+    if (ending === "THE PARAGON") {
+      if (trust >= 60 && dom === "Paragon") return { open: true, reason: "" };
+      if (trust < 60) return { open: false, reason: "Needs League Trust 60% or higher and a Paragon temperament. You have " + trust + "% trust and a " + label + " record." };
+      return { open: false, reason: "Needs a Paragon temperament. Your record leans " + label + "." };
+    }
+    if (ending === "THE WILDCARD") {
+      if (trust >= 35 && !(trust >= 60 && dom === "Paragon")) return { open: true, reason: "" };
+      if (trust < 35) return { open: false, reason: "Needs League Trust 35% or higher. You have " + trust + "%." };
+      return { open: false, reason: "This high-trust Paragon run cannot walk away. This path needs a balanced or Pragmatist record." };
+    }
+    if (ending === "THE THREAT") {
+      if (trust < 35 || dom === "Ruthless" || casualties >= 5) return { open: true, reason: "" };
+      return { open: false, reason: "Needs League Trust below 35%, a Ruthless temperament, or 5 or more casualties. You have " + trust + "% trust, a " + label + " record, and " + casualties + " casualt" + (casualties === 1 ? "y" : "ies") + "." };
+    }
+    return { open: true, reason: "" };
+  }
+
   function chooseEndgame(e) {
+    if (!endgameStatus(e).open) return;
     var ref = getRef(state.sceneId);
     if (!ref) return;
     var sc = ref.scene, scope = scopeOf(sc);
-    var adj = adjustedOptions(e.check, scope, true).sort(byScore);
+    var adj = adjustedOptions(e.check, scope).sort(byScore);
     var chosen = adj.length ? adj[0] : { stat: "Composure", dc: 13, mod: 0 };
     var usedAdv = !!(ui.useSurge && state.surges > 0);
     if (usedAdv) state.surges -= 1;
     var res = rollCheck(chosen, usedAdv);
     consumeNextMods(chosen.stat);
     ui.useSurge = false;
+    var notes = applyFx((e.success && e.success.fx) || {}, "endgame");
+    var target = (e.success && e.success.next) || e.next || "__ledger__";
     state.ending = e.ending;
     if (!state.flowchart) state.flowchart = { visited: {}, choices: [], endings: {} };
     if (!state.flowchart.endings) state.flowchart.endings = {};
@@ -1489,18 +1339,18 @@
       kind: "endgame", sc: sc, optionLabel: e.label, ending: e.ending,
       result: res.passed ? "pass" : "fail",
       title: e.ending + " · " + (res.passed ? "SUCCESS" : "COMPLICATION") + " · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")",
-      reply: reply, notes: [], next: "__ledger__", roll: { res: res, adv: usedAdv }
+      reply: reply, notes: notes, next: target, roll: { res: res, adv: usedAdv }
     });
     if (res.crit) unlockAch("natural_twenty");
-    recordChoice(sc.id, "endgame", e.ending, res.passed ? "PASS" : "FAIL", "__ledger__", (sc.endgames || []).indexOf(e));
-    logPush("Ch 33 · Endgame chosen: " + e.label + " (" + (res.passed ? "clean" : "complication") + ")");
+    recordChoice(sc.id, "endgame", e.ending, res.passed ? "PASS" : "FAIL", target, (sc.endgames || []).indexOf(e));
+    logPush("Issue " + (ref.chapter ? ref.chapter.num : "") + " · Endgame chosen: " + e.label + " (" + (res.passed ? "clean" : "complication") + ")" + (notes.length ? " → " + notes.join(", ") : ""));
     state.pendingOffer = null;
     checkAchievements();
     saveState(); render(); scrollTop();
   }
 
   // -----------------------------------------------------------------------------------
-  // Final ledger (Chapter 33)
+  // Final ledger (Issue 100)
   // -----------------------------------------------------------------------------------
   function buildLedger(endgame, roll) {
     var cas = [], intel = [], secrets = [];
@@ -1515,7 +1365,6 @@
       ending: endgame ? endgame.ending : (state.ending || "THE WILDCARD"),
       endingLabel: endgame ? endgame.label : "",
       endingDesc: endgame ? endgame.desc : "",
-      requirement: endgame ? endgame.requirement : "",
       epilogue: (endgame && endgame.outcomeBlocks) ? endgame.outcomeBlocks : [],
       rollPassed: roll ? !!roll.passed : null,
       heroName: state.profile.heroName, civilianName: state.profile.civilianName,
@@ -1576,7 +1425,7 @@
     wrap.appendChild(el("div", "audit-title", "Casualty Audit — " + casOn + " of " + L.casualties.length + " lost"));
     L.casualties.forEach(function (c) {
       var row = el("div", "audit-row");
-      row.appendChild(el("span", "an", "Ch " + c.ch + " · " + c.label));
+      row.appendChild(el("span", "an", "Issue " + c.ch + " · " + c.label));
       row.appendChild(el("span", "av " + (c.on ? "yes" : "no"), c.on ? "LOST" : "safe"));
       wrap.appendChild(row);
     });
@@ -1586,17 +1435,17 @@
     wrap.appendChild(el("div", "audit-title", "Intel Audit — " + inOn + " of " + L.intel.length + " leads secured"));
     L.intel.forEach(function (c) {
       var row = el("div", "audit-row intel");
-      row.appendChild(el("span", "an", "Ch " + c.ch + " · " + c.label));
+      row.appendChild(el("span", "an", "Issue " + c.ch + " · " + c.label));
       row.appendChild(el("span", "av " + (c.on ? "yes" : "no"), c.on ? "SECURED" : "—"));
       wrap.appendChild(row);
     });
 
-    // Secrets audit (Bruce Trust Audit)
+    // Secrets audit
     var secOn = L.secrets.filter(function (c) { return c.on; }).length;
-    wrap.appendChild(el("div", "audit-title", "Secrets Kept (Ch 11 Bruce Trust Audit) — " + secOn + " of " + L.secrets.length));
+    wrap.appendChild(el("div", "audit-title", "Secrets Kept — " + secOn + " of " + L.secrets.length));
     L.secrets.forEach(function (c) {
       var row = el("div", "audit-row");
-      row.appendChild(el("span", "an", "Ch " + c.ch + " · " + c.label));
+      row.appendChild(el("span", "an", "Issue " + c.ch + " · " + c.label));
       row.appendChild(el("span", "av " + (c.on ? "yes" : "no"), c.on ? "KEPT SECRET" : "reported"));
       wrap.appendChild(row);
     });
@@ -1731,7 +1580,7 @@
     h.appendChild(el("span", "", "Accept the " + color + " Ring"));
     h.appendChild(el("span", "chip ring", ((COLOR_INFO[color] || {}).aspect || "").toUpperCase()));
     accept.appendChild(h);
-    accept.appendChild(el("div", "ob-desc", "Locks " + color + " for Chapters 24–33. The ring's light settles onto your hand."));
+    accept.appendChild(el("div", "ob-desc", "Locks " + color + " for the rest of the campaign (Issues 50–100). The ring's light settles onto your hand."));
     accept.addEventListener("click", acceptRing);
     p.appendChild(accept);
     if (color !== "Green") {
@@ -1780,16 +1629,7 @@
   }
 
   function improvFor(sc) {
-    if (sc.improv) return sc.improv;
-    // The doc scripts Table-Talk in 94 scenes. Other scenes that have a check get a small improvisation (+1 on the next check there).
-    var hasCheck = (sc.options || []).some(function (o) { return !!o.check; }) || (sc.endgames || []).some(function (e) { return !!e.check; });
-    if (!hasCheck) return null;
-    return {
-      generic: true,
-      desc: "Improvise with the room, a bystander, or your powers. Success grants +1 on your next check in this scene.",
-      check: { stats: ["Composure", "Tactics"], dc: 12 },
-      fx: { bonus: [{ scope: "next", stats: ["*"], delta: 1 }] }
-    };
+    return sc.improv || null;
   }
 
   function renderImprov(sc, scope) {
@@ -1802,7 +1642,7 @@
       wrap.appendChild(el("div", "improv-used", "Table-Talk / Improv slot used in this scene"));
       return;
     }
-    var adj = imp.check ? adjustedOptions(imp.check, scope, false).sort(byScore) : [];
+    var adj = imp.check ? adjustedOptions(imp.check, scope).sort(byScore) : [];
     var best = adj.length ? adj[0] : null;
     var badge = best ? (best.stat + " " + signed(best.mod) + " · DC " + best.dc) : "Auto";
     if (!ui.improvPrompt) {
@@ -1877,7 +1717,7 @@
   function renderChoices(sc, ref) {
     var choices = $("choices");
     choices.innerHTML = "";
-    var isLedger = (sc.id === "ch33_s3");
+    var isLedger = isLedgerScene(sc);
     if (isLedger) return;
     if (sc.choicePrompt) choices.appendChild(el("div", "choice-prompt", sc.choicePrompt));
 
@@ -1885,25 +1725,29 @@
     var hasOptions = !!((sc.options && sc.options.length) || (sc.endgames && sc.endgames.length));
     if (hasOptions) choices.appendChild(choiceLegend());
 
-    // Ch 33 Scene 2: three endgames
+    // Issue 99 Scene 1: three endgames
     if (sc.endgames && sc.endgames.length) {
       sc.endgames.forEach(function (e, ei) {
         var cls = e.ending === "THE PARAGON" ? "paragon" : e.ending === "THE THREAT" ? "threat" : "wildcard";
-        var card = el("div", "endgame-card " + cls);
+        var eg = endgameStatus(e);
+        var card = el("div", "endgame-card " + cls + (eg.open ? "" : " locked"));
         card.appendChild(el("div", "eg-name", e.label));
         if (e.requirement) card.appendChild(el("div", "eg-req", "Requirement: " + personalize(e.requirement)));
+        if (!eg.open) card.appendChild(el("div", "eg-lock", "Locked — " + eg.reason));
         card.appendChild(el("div", "eg-action", personalize(e.desc || "")));
-        var badge = checkBadge(e, scope, true);
+        var badge = checkBadge(e, scope);
         var btn = el("button", "choice-btn");
         btn.type = "button";
+        if (!eg.open) btn.disabled = true;
         var head = el("div", "choice-head");
         head.appendChild(el("span", "choice-no", "0" + (ei + 1)));
         var cl = el("span", "cl", "Choose " + e.ending);
         head.appendChild(cl);
-        head.appendChild(badgeNode(badge));
+        if (eg.open) head.appendChild(badgeNode(badge));
+        else head.appendChild(el("span", "dc-badge locked", "Locked"));
         btn.appendChild(head);
-        btn.appendChild(el("div", "choice-desc", "This records the final Campaign Ledger. The roll decides whether the landing is clean."));
-        btn.addEventListener("click", function () { chooseEndgame(e); });
+        btn.appendChild(el("div", "choice-desc", eg.open ? "This records the final Campaign Ledger. The roll decides whether the landing is clean." : "This ending is locked for this run."));
+        if (eg.open) btn.addEventListener("click", function () { chooseEndgame(e); });
         card.appendChild(btn);
         choices.appendChild(card);
       });
@@ -1920,7 +1764,7 @@
         var head = el("div", "choice-head");
         head.appendChild(el("span", "choice-no", (oi + 1 < 10 ? "0" : "") + (oi + 1)));
         head.appendChild(el("span", "cl", optionLabelFor(o)));
-        var badge = checkBadge(o, scope, true);
+        var badge = checkBadge(o, scope);
         var lockTip = "Locked by your −1 Signature Flaw: this check needs a Heroic Surge in this scene. Turn the pre-roll Surge toggle ON (costs 1 Surge) to attempt it.";
         if (locked) {
           var lockBadge = el("span", "dc-badge locked", "Needs Surge");
@@ -1930,7 +1774,7 @@
           head.appendChild(badgeNode(badge));
         }
         btn.appendChild(head);
-        var dtext = optionDescFor(o, sc);
+        var dtext = optionDescFor(o);
         if (dtext) {
           var quote = /^["']/.test(dtext.trim());
           btn.appendChild(el("div", "choice-desc" + (quote ? " quote" : ""), dtext));
@@ -1947,8 +1791,9 @@
       cont.type = "button";
       var target = getRef(sc.autoNext);
       var label = "Continue";
-      if (sc.autoNext === "ch1_s1") label = "Continue — Chapter 1: First Night Out";
-      else if (target && target.scene && target.scene.isShared3) label = "Continue — Scene 3";
+      if (sc.autoNext === "__next__") label = "Continue — Next Issue";
+      else if (target && target.scene && target.scene.isShared2) label = "Continue — Scene 2: Action Choices";
+      else if (target && target.chapter) label = "Continue — Issue " + target.chapter.num + ": " + target.chapter.title;
       else if (target && target.scene) label = "Continue — " + target.scene.label;
       cont.textContent = label + " →";
       cont.addEventListener("click", continueAuto);
@@ -1966,63 +1811,35 @@
     return ch ? (ch.place || ch.title) : (state.profile.origin || "Origin Prologue");
   }
 
-  // Art panel: show art/<sceneId>, else art/chNN for the chapter, else art/<prologueId> for a prologue,
+  // Art panel: show art/<sceneId>, else art/<prologueId> for a prologue,
   // else the blue placeholder box. Each base name is tried as .png, then .jpg. All candidates are
   // checked in parallel so a missing scene image does not delay the chapter or prologue image.
   var ART_EXTS = [".png", ".jpg"];
 
-  // Map of cold-open scene ids to their own per-chapter composite (or splash) art base.
-  var ART_COMPOSITE = {
-    "ch1_s1": "art/grid_ch01",
-    "ch2_s1": "art/grid_ch02",
-    "ch3_s1": "art/grid_ch03",
-    "ch4_s1": "art/grid_ch04",
-    "ch5_s1": "art/grid_ch05",
-    "ch6_s1": "art/grid_ch06",
-    "ch7_s1": "art/grid_ch07",
-    "ch8_s1": "art/grid_ch08",
-    "ch9_s1": "art/grid_ch09",
-    "ch10_s1": "art/grid_ch10",
-    "ch11_s1": "art/grid_ch11",
-    "ch12_s1": "art/grid_ch12",
-    "ch13_s1": "art/grid_ch13",
-    "ch14_s1": "art/grid_ch14",
-    "ch15_s1": "art/grid_ch15",
-    "ch16_s1": "art/grid_ch16",
-    "ch17_s1": "art/grid_ch17",
-    "ch18_s1": "art/grid_ch18",
-    "ch19_s1": "art/grid_ch19",
-    "ch20_s1": "art/grid_ch20",
-    "ch21_s1": "art/grid_ch21",
-    "ch22_s1": "art/grid_ch22",
-    "ch23_s1": "art/grid_ch23",
-    "ch24_s1": "art/grid_ch24",
-    "ch25_s1": "art/grid_ch25",
-    "ch26_s1": "art/grid_ch26",
-    "ch27_s1": "art/grid_ch27",
-    "ch28_s1": "art/grid_ch28",
-    "ch29_s1": "art/grid_ch29",
-    "ch30_s1": "art/grid_ch30",
-    "ch31_s1": "art/grid_ch31",
-    "ch32_s1": "art/ch32_splash",
-    "ch33_s1": "art/ch33_splash"
-
-  };
+  // Scenes fall back from art/<sceneId> to the prologue plate, then the placeholder box.
   var artState = { key: null, token: 0, cache: {}, current: null };
+  // Ending name slug ("paragon" / "wildcard" / "threat") for ending art on the final ledger page.
+  function endingSlug() {
+    var e = (state.ledger && state.ledger.ending) || state.ending || "";
+    var key = String(e).toLowerCase().replace(/^the\s+/, "");
+    return /^(paragon|wildcard|threat)$/.test(key) ? key : "";
+  }
   function sceneBeat(sc) {
     if (!sc || !sc.id) return "s1";
     var m = String(sc.id).match(/_s(.+)$/);
-    return m ? ("s" + m[1]) : "s1";
+    var beat = m ? m[1] : "1";
+    if (beat === "2a" || beat === "2b") return "s2"; // 2A/2B branch scenes use the Scene 2 dialogue style
+    return "s" + beat;
   }
   function updateArtPanel(sc, ch, pr) {
-    var key = sc.id + "|" + (ch ? ch.num : (pr ? pr.id : "pro"));
+    var key = sc.id + "|" + (ch ? ch.num : (pr ? pr.id : "pro")) + "|" + (isLedgerScene(sc) ? endingSlug() : "");
     if (key === artState.key) return;
     artState.key = key;
     var token = ++artState.token;
     var panel = $("artPanel"), img = $("artImg");
     if (!panel || !img || !panel.classList) return;
     var beat = sceneBeat(sc);
-    panel.classList.remove("beat-s1", "beat-s2", "beat-s3", "beat-s3a", "beat-s3b", "beat-s4");
+    panel.classList.remove("beat-s1", "beat-s2", "beat-s3");
     panel.classList.add("beat-" + beat);
     // Portrait layer for the dialogue/setup beat.
     var portraitEl = $("artPortrait");
@@ -2051,12 +1868,8 @@
       }
     }
     var bases = ["art/" + sc.id];
-    // Wire pre-composited 2x2 grid / splash art via the lookup table above.
-    if (sc && Object.prototype.hasOwnProperty.call(ART_COMPOSITE, sc.id)) bases.unshift(ART_COMPOSITE[sc.id]);
-    if (ch) {
-      var n = Number(ch.num);
-      bases.push("art/ch" + (n < 10 ? "0" + n : String(n)));
-    }
+    // Final ledger page: show art/ending_<slug>.jpg or .png for the chosen ending.
+    if (isLedgerScene(sc) && endingSlug()) bases.push("art/ending_" + endingSlug());
     if (pr && pr.id) bases.push("art/" + pr.id);
     var sources = [];
     bases.forEach(function (b) { ART_EXTS.forEach(function (x) { sources.push(b + x); }); });
@@ -2116,37 +1929,39 @@
     $("gameScreen").hidden = false;
 
     var ref = getRef(state.sceneId);
-    if (!ref) { state.sceneId = "ch1_s1"; ref = getRef("ch1_s1"); }
+    if (!ref) { state.sceneId = FIRST_SCENE; ref = getRef(FIRST_SCENE); }
     var sc = ref.scene, ch = ref.chapter, pr = ref.prologue;
     var scope = scopeOf(sc);
 
     // Art panel
-    var artTag = ch ? ("Chapter " + ch.num + " · " + (ch.place || ch.title)) : ("Origin Prologue · " + (pr ? pr.origin : ""));
+    var artTag = ch ? ("Issue " + ch.num + " · " + (ch.place || ch.title)) : ("Origin Prologue · " + (pr ? pr.origin : ""));
+    if (isLedgerScene(sc) && endingSlug()) artTag = "Ending · " + ((state.ledger && state.ledger.ending) || state.ending);
     $("artTag").textContent = artTag.toUpperCase();
-    $("artNote").textContent = "Art Slot (16:9): " + (ch ? ("Chapter " + ch.num + " · " + ch.title) : (pr ? pr.origin + " Prologue" : "Origin Prologue")) + " — " + (sc.title || "");
+    $("artNote").textContent = "Art Slot (16:9): " + (ch ? ("Issue " + ch.num + " · " + ch.title) : (pr ? pr.origin + " Prologue" : "Origin Prologue")) + " — " + (sc.title || "");
     updateArtPanel(sc, ch, pr);
 
     // Scene meta
-    $("sceneChapter").textContent = ch ? ("Chapter " + ch.num + " of 33 · " + ch.title) : ("Origin Prologue · " + (pr ? pr.origin : ""));
+    $("sceneChapter").textContent = ch ? ("Issue " + ch.num + " of " + MAX_ISSUE + " · " + ch.title) : ("Origin Prologue · " + (pr ? pr.origin : ""));
     $("sceneLocation").textContent = (sc.label || "Scene") + (sc.title ? " · " + sc.title : "");
     var loc = sceneLocation(sc, ch);
     // Cold-Open Splash header: chapter, location, time and art stay pinned above the scene page.
     var coldOpen = ch ? (sc.id === ch.start) : !!(pr && pr.start === sc.id);
     var splashEl = $("splash");
     if (splashEl && splashEl.classList) splashEl.classList.toggle("cold-open", coldOpen);
-    var chapterLine = ch ? ("CHAPTER " + ch.num + " OF 33") : "ORIGIN PROLOGUE";
+    var chapterLine = ch ? ("ISSUE " + ch.num + " OF " + MAX_ISSUE) : "ORIGIN PROLOGUE";
     $("splashKicker").textContent = (coldOpen ? "COLD OPEN · " + chapterLine : chapterLine + " · " + String(sc.label || "SCENE").toUpperCase());
     $("splashTitle").textContent = ch ? ch.title : (pr ? pr.title : "Origin Prologue");
     $("splashWhere").textContent = loc || (ch ? (ch.place || ch.title) : (pr ? pr.origin : "Origin Prologue"));
 
-    // Scene body (the Chapter 33 ledger scene uses only the engine ledger, not the doc's template lines)
+    // Scene body (the final ledger scene uses only the engine ledger, not the doc's template lines)
     var body = $("sceneBody");
     body.innerHTML = "";
-    var isLedger = (sc.id === "ch33_s3");
+    var isLedger = isLedgerScene(sc);
     if (!isLedger) {
       // First plain narration block of the scene becomes the muted-yellow scene-opener caption strip.
       var openerDone = false;
       function addBlock(b) {
+        if (b.penalty && state.suppressB2) return;
         var node = blockNode(b);
         if (!openerDone && b.t !== "say" && !b.when) {
           if (node && node.classList) node.classList.add("caption-opener");
@@ -2154,10 +1969,11 @@
         }
         body.appendChild(node);
       }
-      // Shared Scene 3 ("Action Choices") has no prose of its own: carry the 3A/3B opening text onto it so the screen is not blank.
-      if (sc.isShared3 && state.prevSceneId) {
+      // Shared Scene 2 ("Action Choices") has little prose of its own: carry the 2A/2B branch opening text onto it so the screen is not blank.
+      if (sc.isShared2 && state.prevSceneId) {
         var prevRef = getRef(state.prevSceneId);
-        if (prevRef && prevRef.scene && !prevRef.scene.isShared3 && /_s3[ab]$/.test(prevRef.scene.id) && prevRef.chapter && ch && prevRef.chapter.num === ch.num) {
+        var wantPrev = /_s2[ab]$/;
+        if (prevRef && prevRef.scene && !prevRef.scene.isShared2 && wantPrev.test(prevRef.scene.id) && prevRef.chapter && ch && prevRef.chapter.num === ch.num) {
           prevRef.scene.blocks.forEach(function (b) { if (!b.when || condMet(b.when)) addBlock(b); });
         }
       }
@@ -2295,7 +2111,7 @@
   function flowSceneNode(sc, chapterReached) {
     var visited = flowVisited(sc.id);
     var recs = ((state.flowchart && state.flowchart.choices) || []).filter(function (r) { return r.sceneId === sc.id; });
-    var branch = /_s3a$/.test(sc.id) ? "3A" : /_s3b$/.test(sc.id) ? "3B" : "";
+    var branch = /_s2a$/.test(sc.id) ? "2A" : /_s2b$/.test(sc.id) ? "2B" : "";
     var node = el("div", "fc-node" + (visited ? " visited" : " locked") + (branch ? " branch" : ""));
     node.setAttribute("data-scene", sc.id);
     node.setAttribute("data-visited", visited ? "true" : "false");
@@ -2308,14 +2124,14 @@
     top.appendChild(el("span", "fc-state", visited ? "REACHED" : "LOCKED"));
     node.appendChild(top);
 
-    var showTitle = visited || chapterReached || sc.id === "ch33_s3";
+    var showTitle = visited || chapterReached || isLedgerScene(sc);
     var titleText = showTitle && sc.title ? shortSceneTitle(sc.title) : "Undiscovered";
-    if (sc.id === "ch33_s3") titleText = showTitle ? "Final Ledger" : "Undiscovered";
+    if (isLedgerScene(sc)) titleText = showTitle ? "Final Ledger" : "Undiscovered";
     node.appendChild(el("div", "fc-title", titleText));
 
     if (!visited) {
       var note = branch ? "Alternate branch — not taken this run."
-        : (sc.id === "ch33_s3" ? "Locked until an endgame is chosen."
+        : (isLedgerScene(sc) ? "Locked until an endgame is chosen."
           : (chapterReached ? "Not reached on this path." : "Undiscovered — reach this chapter to reveal it."));
       node.appendChild(el("div", "fc-locked-note", note));
     }
@@ -2372,9 +2188,9 @@
         en.appendChild(et);
         if (on) {
           en.appendChild(el("div", "fc-ending-desc", personalize(e.desc || "")));
-          en.appendChild(el("div", "fc-ending-note", (info.result === "clean" ? "Clean landing · endgame roll passed" : "Complication · endgame roll failed") + (e.requirement ? " · " + personalize(e.requirement) : "") + (info.at ? " · " + String(info.at).slice(0, 10) : "")));
+          en.appendChild(el("div", "fc-ending-note", (info.result === "clean" ? "Clean landing · endgame roll passed" : "Complication · endgame roll failed") + (info.at ? " · " + String(info.at).slice(0, 10) : "")));
         } else {
-          en.appendChild(el("div", "fc-ending-desc", "Locked. Reach Chapter 33 and pick this endgame path to reveal its title and epilogue."));
+          en.appendChild(el("div", "fc-ending-desc", "Locked. Reach Issue 99 and pick this endgame path to reveal its title and epilogue."));
         }
         ew.appendChild(en);
       });
@@ -2405,7 +2221,7 @@
     root.appendChild(head);
     if (pr) root.appendChild(flowChapterSection("Origin Prologue · " + pr.origin + " — " + pr.title, prItems, prItems.some(function (x) { return flowVisited(x.id); }), state.chapterNum === 0));
     rows.forEach(function (r) {
-      var title = "Chapter " + r.ch.num + " · " + (r.reached ? r.ch.title : "Undiscovered");
+      var title = "Issue " + r.ch.num + " · " + (r.reached ? r.ch.title : "Undiscovered");
       root.appendChild(flowChapterSection(title, r.items, r.reached, state.chapterNum === r.ch.num));
     });
   }
@@ -2475,11 +2291,11 @@
 
     root.appendChild(el("div", "sheet-label", "Locked Lantern Ring"));
     var ringWrap = el("div", "lantern-list");
-    var rc = el("span", "lantern-chip" + (state.lockedRing ? " locked" : ""), state.lockedRing ? (state.lockedRing + " — " + ((COLOR_INFO[state.lockedRing] || {}).aspect || "") + (state.ringOverride ? " (Willpower Override)" : "")) : "Not chosen yet (Chapter 23)");
+    var rc = el("span", "lantern-chip" + (state.lockedRing ? " locked" : ""), state.lockedRing ? (state.lockedRing + " — " + ((COLOR_INFO[state.lockedRing] || {}).aspect || "") + (state.ringOverride ? " (Willpower Override)" : "")) : "Not chosen yet (Issue 49)");
     ringWrap.appendChild(rc);
     root.appendChild(ringWrap);
 
-    if (!state.lockedRing) root.appendChild(el("div", "hint", "Spectrum counters are hidden. The ring is selected for you in Chapter 23."));
+    if (!state.lockedRing) root.appendChild(el("div", "hint", "Spectrum counters are hidden. The ring is selected for you in Issue 49: Ring Lock."));
 
     var setFlags = Object.keys(FLAG_META).filter(function (k) { return getFlag(k); });
     root.appendChild(el("div", "sheet-label", "Carryover Flags Set (" + setFlags.length + " / " + Object.keys(FLAG_META).length + ")"));
@@ -2487,7 +2303,7 @@
     if (!setFlags.length) fl.appendChild(el("span", "hint", "None yet."));
     setFlags.forEach(function (k) {
       var m = FLAG_META[k];
-      fl.appendChild(el("span", "chip " + (m.kind === "casualty" ? "casualty" : m.kind === "secret" ? "audit" : "intel"), "Ch " + m.ch + " · " + k));
+      fl.appendChild(el("span", "chip " + (m.kind === "casualty" ? "casualty" : m.kind === "secret" ? "audit" : "intel"), "Issue " + m.ch + " · " + k));
     });
     root.appendChild(fl);
 
@@ -2631,7 +2447,7 @@
     old.powerTier = 1;
     old.flags = { origin: old.profile.originFlag };
     var pr = PROLOGUE_BY_ORIGIN[draft.origin] || DATA.prologues[0];
-    old.sceneId = pr ? pr.start : "ch1_s1";
+    old.sceneId = pr ? pr.start : FIRST_SCENE;
     old.chapterNum = -1;
     state = old;
     ui = uiState();
