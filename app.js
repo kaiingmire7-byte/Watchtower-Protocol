@@ -51,14 +51,14 @@
   ];
 
   var ARCHETYPES = {
-    "Radiation / Spectrum Control": { powerStats: ["Composure", "Tactics"], signature: "Red Shift / Solar Flare", desc: "Bend light and radiation. Blind, shield, or go solar." },
-    "Magnetism": { powerStats: ["Impact", "Tactics"], signature: "Magnetic Surge", desc: "Pull, push, and warp ferrous metal." },
-    "Gravity / Telekinesis": { powerStats: ["Composure"], signature: "Gravity Well", desc: "Bend local gravity. Pin foes or glide." },
-    "Density Shifting": { powerStats: ["Resilience"], signature: "Ghost Drop", desc: "Phase through walls and bullets, or go immovable." },
-    "Bio-Signal / Neural Static": { powerStats: ["Tactics"], signature: "Neural Jam", desc: "Twitch nerves and freeze muscles without a punch." },
-    "Thermal / Heat Siphon": { powerStats: ["Resilience"], signature: "Flash Freeze / Meltdown", desc: "Drain and dump heat. Freeze engines or blast." },
-    "Elasticity / Kinetic Rubber": { powerStats: ["Reflex"], signature: "Slingshot Counter", desc: "Stretch, rebound, and return force." },
-    "Sonic / Resonance Pulse": { powerStats: ["Composure"], signature: "Harmonic Shatter", desc: "Control sound. Shatter armor from inside." }
+    "Radiation / Spectrum Control": { powerStats: ["Composure", "Tactics"], signature: "Red Shift / Solar Flare", desc: "Bend light and radiation. Blind, shield, or go solar.", icon: "art/arch_radiation.png" },
+    "Magnetism": { powerStats: ["Impact", "Tactics"], signature: "Magnetic Surge", desc: "Pull, push, and warp ferrous metal.", icon: "art/arch_magnetism.png" },
+    "Gravity / Telekinesis": { powerStats: ["Composure"], signature: "Gravity Well", desc: "Bend local gravity. Pin foes or glide.", icon: "art/arch_gravity.png" },
+    "Density Shifting": { powerStats: ["Resilience"], signature: "Ghost Drop", desc: "Phase through walls and bullets, or go immovable.", icon: "art/arch_density.png" },
+    "Bio-Signal / Neural Static": { powerStats: ["Tactics"], signature: "Neural Jam", desc: "Twitch nerves and freeze muscles without a punch.", icon: "art/arch_biosignal.png" },
+    "Thermal / Heat Siphon": { powerStats: ["Resilience"], signature: "Flash Freeze / Meltdown", desc: "Drain and dump heat. Freeze engines or blast.", icon: "art/arch_thermal.png" },
+    "Elasticity / Kinetic Rubber": { powerStats: ["Reflex"], signature: "Slingshot Counter", desc: "Stretch, rebound, and return force.", icon: "art/arch_elasticity.png" },
+    "Sonic / Resonance Pulse": { powerStats: ["Composure"], signature: "Harmonic Shatter", desc: "Control sound. Shatter armor from inside.", icon: "art/arch_sonic.png" }
   };
 
   // Achievements: unlocked into state.achievements and mirrored to the Trophy Log.
@@ -2368,8 +2368,8 @@
       var a = ARCHETYPES[name];
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "pick-card" + (draft.archetype === name ? " sel" : "");
-      b.innerHTML = '<div class="pick-name"><span>' + esc(name) + '</span><span class="pick-tag">' + esc(a.powerStats.join(" / ")) + '</span></div><div class="pick-desc">' + esc(a.desc) + " · Signature: " + esc(a.signature) + "</div>";
+      b.className = "pick-card has-icon" + (draft.archetype === name ? " sel" : "");
+      b.innerHTML = '<img class="pick-icon" src="' + esc(a.icon) + '" alt="" width="46" height="46">' + '<div class="pick-body"><div class="pick-name"><span>' + esc(name) + '</span><span class="pick-tag">' + esc(a.powerStats.join(" / ")) + '</span></div><div class="pick-desc">' + esc(a.desc) + " · Signature: " + esc(a.signature) + "</div></div>";
       b.addEventListener("click", function () { draft.archetype = name; renderCreation(); });
       al.appendChild(b);
     });
