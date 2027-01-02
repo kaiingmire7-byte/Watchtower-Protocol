@@ -41,8 +41,9 @@ for (const f of htmlDataFiles) if (!DATA_FILES.includes(f)) err(`index.html load
 if (!scriptSrcs.includes("app.js")) err("index.html must load app.js");
 
 const STATS = ["Impact", "Reflex", "Resilience", "Tactics", "Composure", "Clout"];
+const ORIGIN_NAMES = ["Alien Relic", "Lab Accident", "Metagene"];
 const POWER_STATS_OK = new Set([...STATS, "POWER"]);
-const SCOPES_OK = new Set(["S1", "S2", "S3", "next"]);
+const SCOPES_OK = new Set(["S1", "S2", "S3", "S4", "S5", "next"]);
 const COLORS = ["Green", "Blue", "Yellow", "Red", "Indigo", "Orange", "Violet"];
 const TEMPER = ["Paragon", "Pragmatist", "Ruthless"];
 const ARCHS = ["Magnetism", "Radiation / Spectrum Control", "Gravity / Telekinesis", "Density Shifting", "Bio-Signal / Neural Static", "Thermal / Heat Siphon", "Elasticity / Kinetic Rubber", "Sonic / Resonance Pulse"];
@@ -134,6 +135,9 @@ function checkWhen(w, where) {
   if (!keys.length) err(`${where}: empty condition`);
   if (w.always) return;
   if (w.origin && !["Alien Relic", "Lab Accident", "Metagene"].includes(w.origin)) err(`${where}: bad origin "${w.origin}"`);
+  if (w.ring !== undefined && !COLORS.includes(w.ring)) err(`${where}: bad ring "${w.ring}"`);
+  if (w.bondMin !== undefined && (!Number.isFinite(w.bondMin) || w.bondMin < 0 || w.bondMin > 100)) err(`${where}: bad bondMin ${w.bondMin}`);
+  if (w.bondMax !== undefined && (!Number.isFinite(w.bondMax) || w.bondMax < 0 || w.bondMax > 100)) err(`${where}: bad bondMax ${w.bondMax}`);
   if (w.flag) addRead(w.flag, where);
   if (w.eq !== undefined && typeof w.eq !== "string") err(`${where}: eq must be a string`);
   if (w.notFlag) addRead(w.notFlag, where);
@@ -208,10 +212,10 @@ for (const origin of ["Alien Relic", "Lab Accident", "Metagene"]) {
   if ((s2.options || []).length !== 3 || s2.options.some((o) => o.check)) err(`prologue ${origin}: scene 2 must have 3 dialogue options`);
   if ((s3.options || []).length !== 0 || s3.autoNext !== "ch2_s1") err(`prologue ${origin}: scene 3 must auto-advance to ch2_s1`);
   for (const o of s1.options || []) {
-    for (const k of ["success", "fail"]) if (o[k] && o[k].next !== `${pr.id}_2`) err(`prologue ${origin}: option "${o.label}" ${k} next ${o[k].next} != ${pr.id}_2`);
+    for (const k of ["success", "fail", "mixed"]) if (o[k] && o[k].next !== `${pr.id}_2`) err(`prologue ${origin}: option "${o.label}" ${k} next ${o[k].next} != ${pr.id}_2`);
   }
   for (const o of s2.options || []) {
-    for (const k of ["success", "fail"]) if (o[k] && o[k].next !== `${pr.id}_3`) err(`prologue ${origin}: option "${o.label}" ${k} next ${o[k].next} != ${pr.id}_3`);
+    for (const k of ["success", "fail", "mixed"]) if (o[k] && o[k].next !== `${pr.id}_3`) err(`prologue ${origin}: option "${o.label}" ${k} next ${o[k].next} != ${pr.id}_3`);
   }
   if (!s1.improv || s1.improv.next !== `${pr.id}_2`) err(`prologue ${origin}: scene 1 improv must lead to ${pr.id}_2`);
   for (const sid of ids) {
@@ -240,10 +244,116 @@ for (let n = 3; n <= 11; n++) {
   const imp = ch.scenes[`ch${n}_s2`].improv;
   if (!imp || !imp.fx || !imp.fx.clearB2) err(`Issue ${n}: shared Scene 2 Table-Talk must clear the Scene 2B penalty`);
 }
+
+// ---------- post-Issue-11 entry routes ----------
+const routeTargets = new Map();
+let totalEntryRoutes = 0;
+let routeHeroCovered = 0;
+for (const ch of chapters) {
+  const routes = ch.entryRoutes || [];
+  if (!routes.length) continue;
+  if (ch.num <= 11) err(`Issue ${ch.num}: entry routes are only for post-Issue-11 branching`);
+  const targetSet = new Set();
+  for (let ri = 0; ri < routes.length; ri++) {
+    const r = routes[ri];
+    const where = `${ch.id} entry route ${ri + 1}`;
+    if (!r || typeof r !== "object") { err(`${where}: malformed route`); continue; }
+    if (!r.when) err(`${where}: missing condition`);
+    else checkWhen(r.when, where);
+    if (!r.scene) { err(`${where}: missing target scene`); continue; }
+    if (r.scene === ch.start) err(`${where}: route must not enter base Scene 1 (${r.scene})`);
+    const sc = ch.scenes[r.scene];
+    if (!sc) { err(`${where}: target ${r.scene} does not exist in Issue ${ch.num}`); continue; }
+    if (!sc.entryVariant) err(`${where}: target ${r.scene} must be marked entryVariant`);
+    if (!(sc.options || []).some((o) => o.check)) err(`${where}: target ${r.scene} must be playable with a check option`);
+    if (!sc.improv) err(`${where}: target ${r.scene} must include a Table-Talk / Improv slot`);
+    if (!sc.flaw || Object.keys(sc.flaw.variants || {}).length !== 6) err(`${where}: target ${r.scene} must carry a 6-stat Flaw Beat`);
+    const heroLine = (sc.blocks || []).some((b) => b.t === "say" && b.who === "hero");
+    const nameLine = (sc.blocks || []).some((b) => b.t === "say" && b.who !== "hero" && (b.text || "").includes("{hero}"));
+    if (!heroLine) err(`${where}: route scene ${r.scene} must include a hero spoken line`);
+    if (!nameLine) err(`${where}: route scene ${r.scene} must include an NPC name-address line`);
+    if (heroLine && nameLine) routeHeroCovered++;
+    if (targetSet.has(r.scene)) err(`${where}: duplicate target ${r.scene}`);
+    targetSet.add(r.scene);
+    totalEntryRoutes++;
+  }
+  routeTargets.set(ch.num, targetSet);
+}
+
+const sceneCounts = {};
+let playableEndIssues = 0;
 for (let n = 12; n <= 98; n++) {
   const ch = CH[n];
-  const keys = Object.keys(ch.scenes).sort().join(",");
-  if (keys !== `ch${n}_s1,ch${n}_s2,ch${n}_s3`) err(`Issue ${n}: expected 3 scenes (s1,s2,s3), got ${keys}`);
+  const allKeys = Object.keys(ch.scenes).sort();
+  const baseRe = new RegExp(`^ch${n}_s\\d+$`);
+  const keys = allKeys.filter((k) => baseRe.test(k));
+  const extraKeys = allKeys.filter((k) => !baseRe.test(k));
+  const routed = routeTargets.get(n) || new Set();
+  for (const k of extraKeys) if (!routed.has(k)) err(`Issue ${n}: variant scene ${k} is not an entry-route target`);
+  for (const k of routed) if (!extraKeys.includes(k)) err(`Issue ${n}: route target ${k} is not an alternate scene`);
+  const count = keys.length;
+  if (count < 2) err(`Issue ${n}: expected at least 2 scenes, got ${keys.join(",")}`);
+  const want = Array.from({ length: count }, (_, i) => `ch${n}_s${i + 1}`).sort();
+  if (keys.join(",") !== want.join(",")) err(`Issue ${n}: scene sequence should be contiguous s1..s${count}, got ${keys.join(",")}`);
+  const lastKey = `ch${n}_s${count}`;
+  const last = ch.scenes[lastKey];
+  const lastChecks = (last.options || []).filter((o) => o.check);
+  if (lastChecks.length < 2) err(`Issue ${n}: final scene ${lastKey} must offer at least 2 playable check options, got ${lastChecks.length}`);
+  if (count === 2) {
+    const storyBlocks = (last.blocks || []).filter((b) => b.t === "text" || b.t === "say").length;
+    if (storyBlocks < 4) err(`Issue ${n}: two-scene issue final scene ${lastKey} needs at least 4 story blocks, got ${storyBlocks}`);
+    if (lastChecks.length < 3) err(`Issue ${n}: two-scene issue final scene ${lastKey} needs at least 3 check options, got ${lastChecks.length}`);
+  }
+  if (last.autoNext) err(`Issue ${n}: final scene ${lastKey} must not auto-advance; it should end on a playable choice`);
+  if (lastChecks.length >= 2 && !last.autoNext) playableEndIssues++;
+  for (const o of last.options || []) {
+    for (const k of ["success", "fail", "mixed"]) {
+      if (o[k] && o[k].next !== "__next__") err(`Issue ${n}: final scene option "${o.label}" ${k} must advance to __next__, got ${o[k].next}`);
+    }
+  }
+  sceneCounts[count] = (sceneCounts[count] || 0) + 1;
+}
+const sceneCountValues = Object.keys(sceneCounts).map(Number).sort((a, b) => a - b);
+if (sceneCountValues.join(",") !== "2,3,4,5") err(`Issues 12–98 should vary across 2, 3, 4 and 5 scenes, got counts ${JSON.stringify(sceneCounts)}`);
+if ((sceneCounts[2] || 0) < 15) err(`expected at least 15 two-scene issues, got ${sceneCounts[2] || 0}`);
+if ((sceneCounts[4] || 0) < 20) err(`expected at least 20 four-scene issues, got ${sceneCounts[4] || 0}`);
+if ((sceneCounts[5] || 0) < 8) err(`expected at least 8 five-scene issues, got ${sceneCounts[5] || 0}`);
+if ((sceneCounts[3] || 0) >= 44) err(`Issues 12–98 should not mostly use 3 scenes, got ${sceneCounts[3] || 0} of 87`);
+if (playableEndIssues !== 87) err(`all Issues 12–98 must end on playable check scenes, got ${playableEndIssues}/87`);
+let cutHooks = 0;
+for (const [id, rec] of Object.entries(IDX)) {
+  if (/page-turn hook/i.test(rec.scene.title || "")) err(`${id}: fixed Page-Turn Hook title should be removed`);
+  for (const b of rec.scene.blocks || []) if (/Cut to:/i.test(b.text || "")) { cutHooks++; err(`${id}: static (Cut to: ...) hook text should be removed`); }
+}
+const designSrc = fs.readFileSync(path.join(ROOT, "design-doc.txt"), "utf8");
+if (/Cut to:/i.test(designSrc)) err("design-doc.txt still contains (Cut to: ...) hook lines");
+if (cutHooks !== 0) err(`generated campaign data still contains ${cutHooks} (Cut to: ...) hook blocks`);
+const tentpoles = [
+  [24, 5, ["ch24_s4", "ch24_s5"]],
+  [25, 5, ["ch25_s3"]],
+  [28, 5, ["ch28_s3", "ch28_s4", "ch28_s5"]],
+  [35, 5, ["ch35_s4", "ch35_s5"]],
+  [45, 5, ["ch45_s3"]],
+  [59, 5, ["ch59_s4", "ch59_s5"]],
+  [65, 5, ["ch65_s3", "ch65_s4", "ch65_s5"]],
+  [69, 5, ["ch69_s4", "ch69_s5"]],
+  [80, 5, ["ch80_s3"]],
+  [86, 4, ["ch86_s3", "ch86_s4"]],
+  [93, 4, ["ch93_s3", "ch93_s4"]],
+  [98, 5, ["ch98_s3", "ch98_s4", "ch98_s5"]],
+];
+for (const [n, minScenes, newScenes] of tentpoles) {
+  const ch = CH[n];
+  const count = Object.keys(ch.scenes).length;
+  if (count < minScenes) err(`Issue ${n}: tentpole needs at least ${minScenes} scenes, got ${count}`);
+  for (const sid of newScenes) {
+    const sc = ch.scenes[sid];
+    if (!sc || !(sc.options || []).some((o) => o.check)) err(`${sid}: expanded tentpole scene must be playable with a check option`);
+  }
+}
+for (const n of [14, 22, 34, 47, 60]) {
+  const count = Object.keys(CH[n].scenes).length;
+  if (count !== 2) err(`Issue ${n}: breather should use 2 scenes, got ${count}`);
 }
 
 // milestones & special scenes
@@ -263,7 +373,7 @@ if (ringSc && ringSc.ring) {
   expect(Object.keys(CH[49].scenes).join(",") === "ch49_s1,ch49_s2,ch49_s3", "Issue 49 scenes unexpected");
   expect(!("ring" in CH[49]), "ring data must live only on ch49_s2, not on the chapter");
 }
-expect(CH[86].scenes.ch86_s3.blocks.some((b) => /The Black Tide/i.test(b.title || b.text || "")) || /Black Tide/i.test(CH[86].scenes.ch86_s3.title || ""), "Issue 86 Scene 3 must be The Black Tide");
+expect(CH[86].scenes.ch86_s4 && /Black Tide/i.test(CH[86].scenes.ch86_s4.title || ""), "Issue 86 Scene 4 must be The Black Tide");
 expect(CH[51].scenes.ch51_s1.blocks.length > 0 && CH[51].scenes.ch51_s3.blocks.length > 0, "Issue 51 must have complete Scene 1 and Scene 3");
 expect((CH[60].scenes.ch60_s1.options || []).length >= 2 && !!CH[60].scenes.ch60_s1.improv, "Issue 60 Scene 1 options missing (issue body mixed up)");
 expect(CH[65].scenes.ch65_s1.options.length >= 3, "Issue 65 Scene 1 options missing (issue body mixed up)");
@@ -290,12 +400,73 @@ if (endgameSc && endgameSc.endgames) {
       if (!last || last.kind !== "epilogue" || !/Closing Caption:/.test(last.text || "") || !/FIN\./.test(last.text || "")) err(`endgame ${e.ending}: epilogue must end with a Closing Caption … FIN. block`);
       if (!e.outcomeBlocks.some((b) => b.t === "say")) err(`endgame ${e.ending}: epilogue must include dialogue`);
     }
+    const comp = e.complicationBlocks;
+    if (!Array.isArray(comp) || comp.length < 4) err(`endgame ${e.ending}: missing complication epilogue blocks`);
+    else {
+      const last = comp[comp.length - 1];
+      if (!last || last.kind !== "epilogue" || !/Closing Caption:/.test(last.text || "") || !/FIN\./.test(last.text || "")) err(`endgame ${e.ending}: complication epilogue must end with its own Closing Caption … FIN. block`);
+      if (!comp.some((b) => b.t === "say")) err(`endgame ${e.ending}: complication epilogue must include dialogue`);
+      if (JSON.stringify(comp) === JSON.stringify(e.outcomeBlocks)) err(`endgame ${e.ending}: complication epilogue must differ from the clean epilogue`);
+    }
+    const cfx = e.complicationFx || {};
+    const costKeys = ["trust", "bond", "hp"].filter((k) => Number(cfx[k]) < 0);
+    if (costKeys.length < 1) err(`endgame ${e.ending}: complication must carry a negative cost (trust/bond/hp), got ${JSON.stringify(cfx)}`);
+    if (Object.keys(cfx).some((k) => !["trust", "bond", "hp"].includes(k))) err(`endgame ${e.ending}: unknown complication cost key in ${JSON.stringify(cfx)}`);
+    for (const [variant, blocks] of [["clean", e.outcomeBlocks], ["complication", e.complicationBlocks]]) {
+      if (!Array.isArray(blocks)) continue;
+      for (const origin of ORIGIN_NAMES) {
+        if (!blocks.some((b) => b.when && b.when.origin === origin && String(b.text || "").trim())) err(`endgame ${e.ending} ${variant}: missing epilogue origin note for ${origin}`);
+      }
+      for (const b of blocks) if (b.when && !(b.when.origin && ORIGIN_NAMES.includes(b.when.origin))) err(`endgame ${e.ending} ${variant}: bad epilogue condition ${JSON.stringify(b.when)}`);
+    }
   });
+  const compEpi = new Set(endgameSc.endgames.map((e) => JSON.stringify(e.complicationBlocks || [])));
+  expect(compEpi.size === 3, "each ending must have its own distinct complication epilogue");
   expect(CH[99].scenes.ch99_s2.autoNext === "__next__", "Issue 99 Scene 2 must auto-advance to Issue 100");
   expect(Object.keys(CH[99].scenes).join(",") === "ch99_s1,ch99_s2", "Issue 99 scenes unexpected");
 }
+// hero voice: one spoken hero line per issue, plus NPC name-address lines everywhere
+const heroSay = { prologues: 0, chapters: 0, endings: 0 };
+const heroIssues = [], nameAddressIssues = [];
+const nameSpeakers = { nightwing: 0, batman: 0 };
+let nameAddressLines = 0;
+for (const pr of prologues) {
+  for (const sc of Object.values(pr.scenes)) for (const b of sc.blocks || []) if (b.t === "say" && b.who === "hero") heroSay.prologues++;
+}
+for (const ch of chapters) {
+  if (ch.num === 100) continue;
+  let hasHero = false, hasName = false;
+  for (const sc of Object.values(ch.scenes)) {
+    for (const b of sc.blocks || []) {
+      if (b.t !== "say") continue;
+      if (b.who === "hero") {
+        hasHero = true;
+        heroSay.chapters++;
+        if (b.name !== "{hero}" || b.code !== "YOU") err(`${sc.id}: hero say block needs name "{hero}" and code "YOU"`);
+      } else if ((b.text || "").includes("{hero}")) {
+        hasName = true;
+        nameAddressLines++;
+        if (nameSpeakers[b.who] !== undefined) nameSpeakers[b.who]++;
+      }
+    }
+  }
+  if (hasHero) heroIssues.push(ch.num); else err(`Issue ${ch.num}: missing a hero spoken line`);
+  if (hasName) nameAddressIssues.push(ch.num); else err(`Issue ${ch.num}: missing an NPC line that addresses the hero by name`);
+}
+for (const e of (endgameSc && endgameSc.endgames) || []) {
+  for (const [label, blocks] of [["clean", e.outcomeBlocks || []], ["complication", e.complicationBlocks || []]]) {
+    const hs = blocks.filter((b) => b.t === "say" && b.who === "hero").length;
+    heroSay.endings += hs;
+    if (!hs) err(`endgame ${e.ending}: ${label} epilogue missing a hero spoken line`);
+  }
+}
+if (heroSay.prologues < 3) err(`each prologue must give the hero a spoken line (found ${heroSay.prologues})`);
+if (heroIssues.length !== 98) err(`expected a hero spoken line in all 98 issues 2–99, got ${heroIssues.length}`);
+if (nameAddressIssues.length !== 98) err(`expected a hero name-address line in all 98 issues 2–99, got ${nameAddressIssues.length}`);
+if (nameSpeakers.nightwing < 20) err(`Nightwing should address the hero by name across the campaign (found ${nameSpeakers.nightwing})`);
+if (nameSpeakers.batman < 10) err(`Batman should address the hero by name across the campaign (found ${nameSpeakers.batman})`);
 const heroTokenCount = (JSON.stringify([...chapters, ...prologues]).match(/\{hero\}/g) || []).length;
-expect(heroTokenCount >= 20, `campaign data should use the {hero} dialogue token (found ${heroTokenCount})`);
+expect(heroTokenCount >= 120, `campaign data should use the {hero} dialogue token widely (found ${heroTokenCount})`);
 const ledgerSc = CH[100].scenes.ch100_s1;
 expect(!!(ledgerSc && ledgerSc.ledger === true), "Issue 100 Scene 1 must be marked as the ledger scene");
 expect(Object.keys(CH[100].scenes).join(",") === "ch100_s1", "Issue 100 scenes unexpected");
@@ -331,7 +502,22 @@ function checkTarget(target, where, ctx) {
   } else err(`target check without context @ ${where}`);
 }
 
-let totalOptions = 0, checkOptions = 0, checkNoFail = 0, totalImprov = 0, totalOffers = 0, totalFlaws = 0, archOptions = 0, powerNoCopy = 0;
+let totalOptions = 0, checkOptions = 0, checkFail = 0, checkMixed = 0, checkMissing = 0, totalImprov = 0, totalOffers = 0, totalFlaws = 0, archOptions = 0, powerNoCopy = 0;
+const mixedSeen = new Map();
+const STOCK_MIXED_PATTERNS = [
+  /It only half-lands, and the clean edge slips away/i,
+  /as far as it will go\. It works, barely/i,
+  /gets you partway there—just not cleanly/i,
+  /work, but not cleanly\. You keep control/i,
+  /stalls halfway\. You salvage the beat/i,
+  /Halfway through "[^"]+", the timing slips/i,
+  /It lands crooked, and you have to cover for it/i,
+  /does not land cleanly\. You keep going, but the opening closes/i,
+  /Your power answers fast, but not cleanly/i,
+  /The effect fires crooked\. You pull it back/i,
+  /Your power works—barely/i,
+  /The surge comes out uneven\. It does the job/i,
+];
 
 function checkFlaw(flaw, id, chnum) {
   totalFlaws++;
@@ -361,6 +547,41 @@ function checkImprov(imp, id, chnum, ctx) {
   checkTarget(imp.next, id + " improv", ctx);
 }
 
+function checkMixedOutcome(mixed, success, where) {
+  if (!mixed || typeof mixed !== "object") { err(`${where}: mixed outcome missing`); return; }
+  const mText = String(mixed.text || "").trim();
+  const sText = String((success && success.text) || "").trim();
+  if (!mText) err(`${where}: mixed outcome has no text`);
+  else if (mText === sText) err(`${where}: mixed text repeats the success text`);
+  const mFx = mixed.fx || {};
+  const sFx = (success && success.fx) || {};
+  if (!Object.keys(mFx).length) err(`${where}: mixed outcome has no effects`);
+  const allowed = new Set(["trust", "bond", "hp", "lantern", "temper", "flags"]);
+  for (const k of Object.keys(mFx)) if (!allowed.has(k)) err(`${where}: mixed fx has unexpected key "${k}"`);
+  let strictlyWeaker = false;
+  for (const k of ["trust", "bond", "hp"]) {
+    const sv = Number(sFx[k] || 0), mv = Number(mFx[k] || 0);
+    if (mv > sv) err(`${where}: mixed ${k} ${mv} is stronger than success ${sv}`);
+    if (mv < sv) strictlyWeaker = true;
+  }
+  for (const k of ["lantern", "temper"]) {
+    const s = sFx[k] || {}, m = mFx[k] || {};
+    let sSum = 0, mSum = 0;
+    for (const c of new Set([...Object.keys(s), ...Object.keys(m)])) {
+      const sv = Number(s[c] || 0), mv = Number(m[c] || 0);
+      sSum += sv; mSum += mv;
+      if (mv > sv) err(`${where}: mixed ${k}.${c} ${mv} is stronger than success ${sv}`);
+    }
+    if (mSum < sSum) strictlyWeaker = true;
+  }
+  const sFlags = sFx.flags || {}, mFlags = mFx.flags || {};
+  for (const [f, v] of Object.entries(mFlags)) {
+    if (!(f in sFlags) || String(sFlags[f]) !== String(v)) err(`${where}: mixed flag ${f} is not in the success outcome`);
+  }
+  if (Object.keys(mFlags).length < Object.keys(sFlags).length) strictlyWeaker = true;
+  if (!strictlyWeaker) err(`${where}: mixed effects are not weaker than the success effects`);
+}
+
 function checkOption(o, id, ctx) {
   const chnum = ctx.ch ? ctx.ch.num : 1;
   totalOptions++;
@@ -372,12 +593,28 @@ function checkOption(o, id, ctx) {
     if (!Array.isArray(o.check.stats) || !o.check.stats.length) err(`${id} #${o.n} "${o.label}": check has no stats`);
     else for (const st of o.check.stats) if (!POWER_STATS_OK.has(st)) err(`${id} #${o.n}: bad check stat "${st}"`);
     if (!(o.check.dc >= 8 && o.check.dc <= 18)) err(`${id} #${o.n}: DC ${o.check.dc} out of range`);
-    if (!o.fail) checkNoFail++;
-  } else if (o.fail) {
-    err(`${id} #${o.n} "${o.label}": story option (no check) must not carry a fail outcome`);
+    if (o.fail) checkFail++;
+    else if (o.mixed) checkMixed++;
+    else { checkMissing++; err(`${id} #${o.n} "${o.label}": check has no fail or mixed outcome`); }
+    if (o.fail && o.mixed) err(`${id} #${o.n} "${o.label}": check has both fail and mixed outcomes`);
+  } else {
+    if (o.fail) err(`${id} #${o.n} "${o.label}": story option (no check) must not carry a fail outcome`);
+    if (o.mixed) err(`${id} #${o.n} "${o.label}": story option (no check) must not carry a mixed outcome`);
   }
   checkOutcome(o.success, `${id} #${o.n} "${o.label}" success`, chnum, "intel");
   if (o.check && o.fail) checkOutcome(o.fail, `${id} #${o.n} "${o.label}" fail`, chnum, "intel");
+  if (o.check && o.mixed) {
+    checkOutcome(o.mixed, `${id} #${o.n} "${o.label}" mixed`, chnum, "intel");
+    checkMixedOutcome(o.mixed, o.success, `${id} #${o.n} "${o.label}"`);
+    checkTarget(o.mixed.next, `${id} #${o.n} "${o.label}" mixed`, ctx);
+    const mixedText = String(o.mixed.text || "").trim();
+    if (STOCK_MIXED_PATTERNS.some((re) => re.test(mixedText))) err(`${id} #${o.n} "${o.label}": mixed text is a stock template, not scene-specific`);
+    const mkey = mixedText.toLowerCase();
+    if (mkey) {
+      if (mixedSeen.has(mkey)) err(`${id} #${o.n} "${o.label}": mixed text duplicates ${mixedSeen.get(mkey)}`);
+      else mixedSeen.set(mkey, `${id}#${o.n}`);
+    }
+  }
   if (o.success) checkTarget(o.success.next, `${id} #${o.n} "${o.label}" success`, ctx);
   if (o.fail) checkTarget(o.fail.next, `${id} #${o.n} "${o.label}" fail`, ctx);
   // archetype copy: every Archetype-labelled option (or one that ships copy) must ship all 8 clauses
@@ -509,6 +746,21 @@ for (const f of ["ch2_drill_clean", "ch34_splinter_safe", "ch49_ring_locked", "c
 for (const [key, reads] of flagReads) {
   if (!flagWrites.has(key)) err(`condition reads flag ${key} that no fx ever writes (@ ${reads[0]})`);
 }
+// every intel flag must pay off in a condition in a later issue
+let intelPayoffTotal = 0;
+const intelPayoffIdle = [];
+for (const [key, m] of Object.entries(FLAGS)) {
+  if (m.kind !== "intel") continue;
+  const reads = flagReads.get(key) || [];
+  const paid = reads.some((where) => {
+    const wm = /^ch(\d+)(?:_|\s|$)/.exec(where || "");
+    return !!wm && Number(wm[1]) > m.ch;
+  });
+  if (paid) intelPayoffTotal++;
+  else intelPayoffIdle.push(`${key} (Issue ${m.ch})`);
+}
+if (intelPayoffIdle.length) err(`intel flags with no later-issue payoff condition (${intelPayoffIdle.length}): ${intelPayoffIdle.join(", ")}`);
+if (intelPayoffTotal !== intelCount) err(`intel payoff count ${intelPayoffTotal} != intel flags ${intelCount}`);
 // eq conditions must match a value the flag is actually set to
 const eqChecks = [["ch5_vault_route", ["full", "quarantine", "redacted"]], ["ch18_ledger_route", ["batman", "gordon"]], ["ch85_stance", ["paragon", "wildcard", "threat"]], ["ch29_vote", ["suspend", "keep"]], ["ch44_posture", ["surgical", "relief"]], ["endgame", ["paragon", "wildcard", "threat"]]];
 for (const [flag, wanted] of eqChecks) {
@@ -523,6 +775,143 @@ for (const flag of ["ch5_vault_route", "ch18_ledger_route", "ch29_vote", "ch44_p
   if (!chs.length) err(`branch flag ${flag} is never written`);
 }
 
+// ---------- ring, bond and HP payoffs ----------
+const ringBlocks = [], bondHighBlocks = [], bondLowBlocks = [];
+for (const ch of chapters) {
+  for (const [id, sc] of Object.entries(ch.scenes || {})) {
+    for (const b of sc.blocks || []) {
+      if (!b.when) continue;
+      if (b.when.ring) ringBlocks.push({ ch, id, sc, b });
+      if (b.when.bondMin !== undefined) bondHighBlocks.push({ ch, id, sc, b });
+      if (b.when.bondMax !== undefined) bondLowBlocks.push({ ch, id, sc, b });
+    }
+  }
+}
+function sceneHasCheck(sc) {
+  return (sc.options || []).some((o) => o.check) || (sc.endgames || []).some((e) => e.check);
+}
+function fxPositive(fx) {
+  if (!fx) return false;
+  if ((fx.bonus || []).some((m) => m.delta > 0)) return true;
+  if (Number(fx.trust || 0) > 0 || Number(fx.hp || 0) > 0) return true;
+  if (fx.lantern && Object.values(fx.lantern).some((v) => v > 0)) return true;
+  return false;
+}
+function fxPenalty(fx) {
+  if (!fx) return false;
+  if ((fx.dc || []).some((m) => m.delta > 0)) return true;
+  if ((fx.bonus || []).some((m) => m.delta < 0)) return true;
+  return Number(fx.trust || 0) < 0;
+}
+const ringColorsByScene = new Map();
+const ringIssues = new Set();
+const ENDGAME_STATS = new Set(["Composure", "Clout", "Reflex", "Tactics", "Impact"]);
+for (const e of ringBlocks) {
+  const where = `${e.id} ring block`;
+  if (e.ch.num <= 49) err(`${where}: ring payoff must come after Issue 49 Ring Lock`);
+  if (!sceneHasCheck(e.sc)) err(`${where}: ring payoff scene must offer a check`);
+  if (!fxPositive(e.b.fx)) err(`${where}: ring payoff needs a real positive effect`);
+  if (!e.b.text || !String(e.b.text).trim()) err(`${where}: ring payoff missing text`);
+  if (!ringColorsByScene.has(e.id)) ringColorsByScene.set(e.id, new Set());
+  ringColorsByScene.get(e.id).add(e.b.when.ring);
+  ringIssues.add(e.ch.num);
+  if (e.ch.num === 99) {
+    const bonus = (e.b.fx && e.b.fx.bonus) || [];
+    const ok = bonus.length > 0 && bonus.every((m) => m.scope === "S1" && m.stats.some((s) => ENDGAME_STATS.has(s)));
+    if (!ok) err(`${where}: Issue 99 ring payoff must boost a Scene 1 endgame lane`);
+  }
+}
+for (const sid of ["ch50_s1", "ch50_s1b", "ch59_s1", "ch84_s1", "ch98_s1", "ch99_s1"]) {
+  const colors = ringColorsByScene.get(sid) || new Set();
+  for (const c of COLORS) if (!colors.has(c)) err(`${sid}: missing ring payoff block for ${c}`);
+}
+if (ringIssues.size < 5) err(`expected ring payoffs in at least 5 issues after Issue 49, got ${ringIssues.size}`);
+for (const c of COLORS) if (!ringBlocks.some((e) => e.b.when.ring === c)) err(`ring color ${c} never pays off after Issue 49`);
+
+const bondPairs = new Map();
+for (const e of bondHighBlocks) {
+  const where = `${e.id} bond block`;
+  if (!(e.b.when.bondMin >= 50)) err(`${where}: high-bond condition ${e.b.when.bondMin} should be 50 or more`);
+  if (!fxPositive(e.b.fx)) err(`${where}: high-bond payoff needs a real positive effect`);
+  if (!e.b.text || !String(e.b.text).trim()) err(`${where}: bond payoff missing text`);
+  if (!sceneHasCheck(e.sc)) err(`${where}: bond payoff scene must offer a check`);
+  if (!bondPairs.has(e.id)) bondPairs.set(e.id, {});
+  bondPairs.get(e.id).high = true;
+}
+for (const e of bondLowBlocks) {
+  const where = `${e.id} bond block`;
+  if (!(e.b.when.bondMax <= 50)) err(`${where}: low-bond condition ${e.b.when.bondMax} should be 50 or less`);
+  if (!fxPenalty(e.b.fx)) err(`${where}: low-bond payoff needs a real penalty effect`);
+  if (!e.b.text || !String(e.b.text).trim()) err(`${where}: bond payoff missing text`);
+  if (!sceneHasCheck(e.sc)) err(`${where}: bond payoff scene must offer a check`);
+  if (!bondPairs.has(e.id)) bondPairs.set(e.id, {});
+  bondPairs.get(e.id).low = true;
+}
+for (const sid of ["ch14_s1", "ch60_s1", "ch85_s2", "ch98_s4", "ch99_s1"]) {
+  const p = bondPairs.get(sid) || {};
+  if (!p.high || !p.low) err(`${sid}: must carry both a high-bond (>=) and low-bond (<=) block`);
+}
+let bondBefore49 = 0, bondAfter49 = 0;
+for (const e of bondHighBlocks.concat(bondLowBlocks)) {
+  if (e.ch.num < 49) bondBefore49++;
+  if (e.ch.num > 49) bondAfter49++;
+  if (e.ch.num === 99) {
+    const has = (e.b.fx.bonus || []).concat(e.b.fx.dc || []).some((m) => m.scope === "S1");
+    if (!has) err(`${e.id} bond block: Issue 99 bond payoff must affect Scene 1 endgame checks`);
+  }
+}
+if (!bondBefore49 || bondAfter49 < 6) err(`bond payoffs should span the campaign (before Issue 49: ${bondBefore49}, after: ${bondAfter49})`);
+let negHpSources = 0;
+for (const ch of chapters) for (const sc of Object.values(ch.scenes || {})) {
+  for (const o of sc.options || []) for (const k of ["success", "fail", "mixed"]) if (o[k] && o[k].fx && Number(o[k].fx.hp || 0) < 0) negHpSources++;
+  if (sc.counterOffer) for (const k of ["save", "stand"]) if (sc.counterOffer[k] && sc.counterOffer[k].fx && Number(sc.counterOffer[k].fx.hp || 0) < 0) negHpSources++;
+}
+if (negHpSources < 100) err(`expected many HP-cost outcomes for HP to matter, found ${negHpSources}`);
+note(`ring payoffs after Issue 49: ${ringBlocks.length} blocks across ${ringIssues.size} issues (all 7 colors); bond payoffs: ${bondHighBlocks.length} high / ${bondLowBlocks.length} low blocks in ${bondPairs.size} scenes; HP-cost outcomes: ${negHpSources}`);
+
+// ---------- post-Issue-11 choice-driven scene/path changes ----------
+if (routeTargets.size < 10) err(`expected at least 10 post-Issue-11 chapters with entry routes, got ${routeTargets.size}`);
+if (totalEntryRoutes < 13) err(`expected at least 13 post-Issue-11 alternate opening routes, got ${totalEntryRoutes}`);
+for (const ch of chapters) {
+  for (const r of ch.entryRoutes || []) {
+    const flag = r.when && r.when.flag;
+    if (!flag) { err(`Issue ${ch.num} entry route must use a flag condition`); continue; }
+    const writes = (flagWrites.get(flag) || []).filter((w) => w.ch >= 12 && w.ch < ch.num);
+    if (!writes.length) err(`Issue ${ch.num} route flag ${flag} must be set by an earlier post-Issue-11 chapter`);
+    const choiceWrites = writes.filter((w) => /#\d+/.test(w.where) || /counterOffer/.test(w.where));
+    if (!choiceWrites.length) err(`Issue ${ch.num} route flag ${flag} must come from an earlier choice or Counter-Offer`);
+    if (r.when.eq !== undefined) {
+      if (!choiceWrites.some((w) => String(w.value) === String(r.when.eq))) err(`Issue ${ch.num} route flag ${flag} = "${r.when.eq}" is never written by a choice before Issue ${ch.num}`);
+    } else if (!choiceWrites.some((w) => w.value === true)) {
+      err(`Issue ${ch.num} route flag ${flag} is never set true by a choice before Issue ${ch.num}`);
+    }
+  }
+}
+const requiredRoutes = [
+  [13, "ch12_gang_tax", true],
+  [19, "ch18_ledger_route", "gordon"],
+  [25, "ch24_signal_sent", true],
+  [30, "ch29_vote", "suspend"],
+  [35, "ch29_vote", "suspend"],
+  [45, "ch44_posture", "relief"],
+  [50, "ch49_yellow_tagged", true],
+  [61, "ch60_fate_heeded", true],
+  [66, "ch65_scar_active", true],
+  [81, "ch80_omega_loose", true],
+  [86, "ch85_stance", "wildcard"],
+  [86, "ch85_stance", "threat"],
+  [94, "ch93_link_cut", true],
+];
+for (const [n, flag, want] of requiredRoutes) {
+  const routes = (CH[n] && CH[n].entryRoutes) || [];
+  const match = routes.find((r) => r.when && r.when.flag === flag && (want === true ? r.when.eq === undefined : r.when.eq === want));
+  if (!match) err(`Issue ${n}: missing entry route for ${flag}${want === true ? "" : ` = "${want}"`}`);
+}
+for (const flag of ["ch18_ledger_route", "ch29_vote", "ch44_posture", "ch85_stance"]) {
+  const reads = (flagReads.get(flag) || []).filter((w) => /entry route/.test(w));
+  if (!reads.length) err(`state flag ${flag} must drive an entry route after Issue 11`);
+}
+
 // issue 3 secret & reported-clean / issue 7-8 clean conditions
 const secretWrites = flagWrites.get("secrets.ch3_hid_flicker") || [];
 if (!secretWrites.some((w) => w.ch === 3)) err("Issue 3 must be able to set secrets.ch3_hid_flicker");
@@ -531,11 +920,99 @@ if (!(flagReads.get("ch7_substation_lost") || []).length) err("condition 'Issue 
 if (!(flagReads.get("ch8_narrows_gassed") || []).length) err("condition 'Issue 8 Scene 2 Clean' (not ch8_narrows_gassed) missing");
 if (!(flagReads.get("ch5_vault_route") || []).length) err("ch5_vault_route value conditions missing");
 
+// ---------- issue art coverage ----------
+const ART_DIR = path.join(ROOT, "art");
+const artFiles = new Set(fs.existsSync(ART_DIR) ? fs.readdirSync(ART_DIR).filter((f) => /\.(png|jpg)$/i.test(f)) : []);
+const artExists = (base) => !!base && (artFiles.has(base + ".png") || artFiles.has(base + ".jpg"));
+let sceneArtIssues = 0, fallbackOnlyIssues = 0;
+const artBlankIssues = [];
+const artFallbacks = new Set();
+for (const ch of chapters) {
+  if (ch.num === 100) continue;
+  const sceneArts = Object.keys(ch.scenes).filter((sid) => artExists(sid));
+  if (sceneArts.length) sceneArtIssues++;
+  if (!artExists(ch.art)) err(`Issue ${ch.num}: chapter art fallback missing or unresolved (${ch.art || "none"})`);
+  else artFallbacks.add(ch.art);
+  if (!sceneArts.length) {
+    if (artExists(ch.art)) fallbackOnlyIssues++;
+    else artBlankIssues.push(ch.num);
+  }
+  for (const sid of Object.keys(ch.scenes)) {
+    if (!artExists(sid) && !artExists(ch.art)) err(`${sid}: scene has no art and no chapter fallback`);
+  }
+}
+if (artBlankIssues.length) err(`issues with no art: ${artBlankIssues.join(", ")}`);
+if (sceneArtIssues + fallbackOnlyIssues !== 98) err(`expected art for all 98 issues 2–99, got ${sceneArtIssues + fallbackOnlyIssues}`);
+note(`issue art: ${sceneArtIssues} issues with scene art, ${fallbackOnlyIssues} covered by chapter fallback (${artFallbacks.size} fallback plates); 0 blank issues`);
+
+// ---------- origin lines across volumes ----------
+const originVolumes = [
+  { name: "Volume 1", from: 7, to: 10 },
+  { name: "Volume 2", from: 11, to: 25 },
+  { name: "Volume 3", from: 26, to: 45 },
+  { name: "Volume 4", from: 46, to: 65 },
+  { name: "Volume 5", from: 66, to: 99 },
+];
+let originBlockTotal = 0, originAfterSix = 0, originVolumesCovered = 0;
+for (const v of originVolumes) {
+  let all = true;
+  for (const origin of ORIGIN_NAMES) {
+    let found = false;
+    for (const ch of chapters) {
+      if (ch.num < v.from || ch.num > v.to) continue;
+      for (const sc of Object.values(ch.scenes)) if ((sc.blocks || []).some((b) => b.when && b.when.origin === origin)) found = true;
+    }
+    if (!found) { all = false; err(`${v.name} (Issues ${v.from}–${v.to}): no origin line for ${origin}`); }
+  }
+  if (all) originVolumesCovered++;
+}
+for (const ch of chapters) for (const sc of Object.values(ch.scenes)) for (const b of sc.blocks || []) if (b.when && b.when.origin) { originBlockTotal++; if (ch.num > 6) originAfterSix++; }
+let originEpilogueNotes = 0;
+if (endgameSc && endgameSc.endgames) {
+  for (const e of endgameSc.endgames) for (const blocks of [e.outcomeBlocks, e.complicationBlocks]) if (Array.isArray(blocks)) originEpilogueNotes += blocks.filter((b) => b.when && b.when.origin).length;
+}
+if (originAfterSix < 15) err(`expected at least 15 origin lines after Issue 6 (3 per volume), got ${originAfterSix}`);
+if (originEpilogueNotes < 18) err(`expected 18 epilogue origin notes (3 origins × 3 endings × clean/complication), got ${originEpilogueNotes}`);
+
+// ---------- stat lane coverage ----------
+const laneCounts = {};
+for (const st of STATS) laneCounts[st] = 0;
+for (const container of [...prologues, ...chapters]) {
+  for (const sc of Object.values(container.scenes || {})) {
+    for (const o of sc.options || []) if (o.check && Array.isArray(o.check.stats)) {
+      for (const st of o.check.stats) if (st in laneCounts) laneCounts[st]++;
+    }
+    for (const e of sc.endgames || []) if (e.check && Array.isArray(e.check.stats)) {
+      for (const st of e.check.stats) if (st in laneCounts) laneCounts[st]++;
+    }
+  }
+}
+let issuesWithResilience = 0;
+for (const ch of chapters) {
+  if (ch.num === 100) continue; // epilogue ledger has no checks
+  const lanes = [];
+  for (const sc of Object.values(ch.scenes)) {
+    for (const o of sc.options || []) if (o.check && Array.isArray(o.check.stats)) lanes.push(...o.check.stats);
+    for (const e of sc.endgames || []) if (e.check && Array.isArray(e.check.stats)) lanes.push(...e.check.stats);
+  }
+  if (lanes.includes("Resilience")) issuesWithResilience++;
+  else err(`Issue ${ch.num}: no Resilience check lane`);
+}
+if (issuesWithResilience !== 98) err(`expected Resilience offered in all 98 issues 2–99, got ${issuesWithResilience}`);
+if (laneCounts.Resilience < 100) err(`expected at least 100 Resilience lanes, got ${laneCounts.Resilience}`);
+
 // ---------- summary stats / notes ----------
 note(`issues: ${chapters.length} (2–100) + Issue 1 prologues; scenes: ${Object.keys(IDX).length}`);
-note(`options: ${totalOptions} (${checkOptions} checks, ${checkNoFail} dialogue/talk checks use mixed-result handling, ${archOptions} Archetype options with 8 clauses each, ${powerNoCopy} POWER-lane checks without bespoke clauses)`);
-if (endgameSc && endgameSc.endgames) note(`endgame epilogue blocks per ending: ${endgameSc.endgames.map((e) => e.outcomeBlocks.length).join(" / ")}`);
+note(`scene layout (Issues 12–98): 2-scene ${sceneCounts[2] || 0}, 3-scene ${sceneCounts[3] || 0}, 4-scene ${sceneCounts[4] || 0}, 5-scene ${sceneCounts[5] || 0}; ${playableEndIssues}/87 end on playable check scenes; 0 Page-Turn Hook titles; 0 (Cut to: ...) hook lines`);
+note(`entry routes (Issues 13–94): ${routeTargets.size} chapters, ${totalEntryRoutes} alternate opening scenes selected by earlier choices; hero line + name-address on ${routeHeroCovered}/${totalEntryRoutes} route scenes`);
+note(`options: ${totalOptions} (${checkOptions} checks: ${checkFail} with a fail branch, ${checkMixed} with a weaker mixed result, ${checkMissing} missing both; ${archOptions} Archetype options with 8 clauses each, ${powerNoCopy} POWER-lane checks without bespoke clauses)`);
+note(`origin lines: ${originBlockTotal} origin-conditional blocks (${originAfterSix} after Issue 6); volumes with all 3 origins after Issue 6: ${originVolumesCovered}/5; epilogue origin notes: ${originEpilogueNotes}`);
+note(`stat lanes: ${STATS.map((s) => s + " " + laneCounts[s]).join(", ")}; issues offering Resilience: ${issuesWithResilience}/98 (Issues 2–99; Issue 100 is the epilogue ledger)`);
+note(`mixed text: ${mixedSeen.size} distinct scene-specific lines; stock-template and duplicate checks active`);
+if (endgameSc && endgameSc.endgames) note(`endgame epilogue blocks per ending (clean / complication): ${endgameSc.endgames.map((e) => e.outcomeBlocks.length + " / " + (e.complicationBlocks || []).length).join(" ; ")}`);
+note(`hero voice: ${heroSay.chapters} issue hero lines (${heroSay.prologues} prologue, ${heroSay.endings} ending), ${nameAddressLines} NPC name-address lines across ${nameAddressIssues.length} issues (Nightwing ${nameSpeakers.nightwing}, Batman ${nameSpeakers.batman}), {hero} tokens: ${heroTokenCount}`);
 note(`improv slots: ${totalImprov}; Flaw Beats: ${totalFlaws}; Counter-Offers: ${totalOffers}; endgames: ${(endgameSc && endgameSc.endgames || []).length}`);
+note(`intel payoffs: ${intelPayoffTotal}/${intelCount} intel flags read by a condition in a later issue`);
 note(`FLAG_META: ${metaKeys.length} entries (${casualtyCount} casualty, ${intelCount} intel, ${secretCount} secret)`);
 note(`chunks: ${chunkFiles.join(", ")}`);
 

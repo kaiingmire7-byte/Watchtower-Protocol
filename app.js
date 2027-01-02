@@ -128,7 +128,7 @@
       flags: {},
       secrets: {},
       lockedRing: null, ringOverride: false, ringInfo: null, ringAccepted: false,
-      ending: null, ledger: null,
+      ending: null, ledger: null, takenDown: 0,
       chapterNum: 0, prevSceneId: null,
       activeMods: [], hpDelay: [], requireSurge: [],
       suppressB2: false,
@@ -282,6 +282,14 @@
   function $(id) { return document.getElementById(id); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function signed(n) { return (n >= 0 ? "+" : "") + n; }
+  function costText(fx) {
+    var parts = [];
+    if (!fx) return "";
+    if (fx.trust) parts.push(signed(fx.trust) + "% League Trust");
+    if (fx.bond) parts.push(signed(fx.bond) + "% Nightwing's Bond");
+    if (fx.hp) parts.push(signed(fx.hp) + " HP");
+    return parts.join(", ");
+  }
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
@@ -329,6 +337,9 @@
     if (w.notFlag) return !state.flags[w.notFlag];
     if (w.notSecret) return !state.secrets[w.notSecret];
     if (w.origin) return state.profile.origin === w.origin;
+    if (w.ring) return state.lockedRing === w.ring;
+    if (w.bondMin !== undefined) return Number(state.nightwingBond || 0) >= Number(w.bondMin);
+    if (w.bondMax !== undefined) return Number(state.nightwingBond || 0) <= Number(w.bondMax);
     if (w.flag) {
       if (w.eq !== undefined) return String(state.flags[w.flag] == null ? "" : state.flags[w.flag]) === String(w.eq);
       return !!state.flags[w.flag];
@@ -341,6 +352,7 @@
   function scopeOf(scene) {
     var n = String(scene.num || "1");
     if (n === "2A" || n === "2B") return "S2";
+    if (/^1[bc]$/i.test(n)) return "S1";
     return "S" + n;
   }
   function scopeLabel(scope) {
@@ -431,7 +443,9 @@
   function pickSpeaker(sc) {
     var says = ((sc && sc.blocks) || []).filter(function (b) { return b.t === "say" && (!b.when || condMet(b.when)); });
     if (says.length) {
-      var s = says[says.length - 1];
+      var npcs = says.filter(function (b) { return b.who !== "hero"; });
+      var s = npcs.length ? npcs[npcs.length - 1] : says[says.length - 1];
+      if (s.who === "hero") return { name: state.profile.heroName || "You", who: "hero", code: heroCode() };
       return { name: s.name || "Scene", who: s.who || "", code: s.code || "??" };
     }
     return { name: state.profile.heroName || "You", who: "hero", code: heroCode() };
@@ -562,6 +576,27 @@
     return b.mod - a.mod;
   }
 
+  function batteredLimit() { return Math.max(1, Math.floor(Number(state.maxHp || 12) / 4)); }
+  function isBattered() { var hp = Number(state.hp || 0); return hp > 0 && hp <= batteredLimit(); }
+  function applyHpDelta(delta, notes) {
+    var d = Number(delta || 0);
+    if (!d) return;
+    var before = Number(state.hp || 0);
+    state.hp = clamp(before + d, 0, state.maxHp);
+    if (before > 0 && state.hp <= 0) {
+      state.takenDown = Number(state.takenDown || 0) + 1;
+      state.hp = Math.min(3, Number(state.maxHp || 12));
+      state.leagueTrust = clamp(Number(state.leagueTrust || 0) - 5, 0, 100);
+      state.lantern.Red = Number(state.lantern.Red || 0) + 1;
+      logPush("Taken down: field patch to " + state.hp + " HP, -5% League Trust, +1 Red.");
+      if (notes) {
+        notes.push("Taken down: field patch to " + state.hp + " HP");
+        notes.push("-5% League Trust");
+        notes.push("+1 Red");
+      }
+    }
+  }
+
   function adjustedOptions(check, scope) {
     var base = normalizeCheck(check) || [];
     return base.map(function (o) {
@@ -573,6 +608,7 @@
         if (m.kind === "bonus") mod += m.delta;
         else if (m.kind === "dc") dc += m.delta;
       });
+      if (isBattered()) mod -= 1;
       return { stat: o.stat, dc: dc, mod: mod };
     });
   }
@@ -622,8 +658,8 @@
     var notes = [];
     if (!fx) return notes;
     if (fx.hp) {
-      state.hp = clamp(state.hp + fx.hp, 0, state.maxHp);
       notes.push(signed(fx.hp) + " HP");
+      applyHpDelta(fx.hp, notes);
     }
     if (fx.trust) {
       state.leagueTrust = clamp(state.leagueTrust + fx.trust, 0, 100);
@@ -768,7 +804,7 @@
     var keep = [];
     (state.hpDelay || []).forEach(function (d) {
       if (d.scope === scope) {
-        state.hp = clamp(state.hp + d.delta, 0, state.maxHp);
+        applyHpDelta(d.delta, null);
         logPush("Signature Flaw wears on you: " + signed(d.delta) + " HP (" + scopeLabel(scope) + ")");
       } else keep.push(d);
     });
@@ -842,13 +878,27 @@
     gotoScene(target);
   }
 
+  function entryRouteFor(ch) {
+    if (!ch || !ch.entryRoutes) return null;
+    for (var i = 0; i < ch.entryRoutes.length; i++) {
+      var route = ch.entryRoutes[i];
+      if (route && route.scene && route.when && condMet(route.when)) return route.scene;
+    }
+    return null;
+  }
+
   function advanceChapter() {
     var ch = CHAPTER_BY_NUM[state.chapterNum];
     if (!ch) { saveState(); render(); return; }
     if (ch.next === "__ledger__") return goLedger();
-    var nx = getRef(ch.next);
+    var target = ch.next;
+    var nx = getRef(target);
+    if (nx && nx.chapter) {
+      var routed = entryRouteFor(nx.chapter);
+      if (routed) target = routed;
+    }
     if (nx && isLedgerScene(nx.scene)) return goLedger();
-    gotoScene(ch.next);
+    gotoScene(target);
   }
 
   function goLedger() {
@@ -1116,6 +1166,7 @@
     var tip = lanes.length > 1
       ? "OR lanes: roll 1d20 + Stat vs DC. " + lanes.map(function (o) { return o.stat + " (" + signed(o.mod) + ") vs DC " + o.dc; }).join(" OR ") + ". The engine rolls the lane with the best chance."
       : "Roll 1d20 + " + lanes[0].stat + " (" + signed(lanes[0].mod) + ") vs DC " + lanes[0].dc + ". Meet or beat the DC to pass.";
+    if (isBattered()) tip += " Battered: -1 to all checks at low HP (" + state.hp + "/" + state.maxHp + ").";
     return { story: false, text: shown, tip: tip };
   }
   function badgeNode(b) {
@@ -1144,7 +1195,8 @@
       ui.useSurge = false;
       if (res.passed) outcome = option.success;
       else if (option.fail) outcome = option.fail;
-      else { outcome = option.success; mixed = true; }
+      else if (option.mixed) { outcome = option.mixed; mixed = true; }
+      else { outcome = { text: "It slips. You scramble to recover.", fx: {}, next: null }; }
     }
     if (!outcome) outcome = option.success || { text: "", fx: {}, next: null };
 
@@ -1158,7 +1210,7 @@
     }
     if (condOut && condOut.fx) notes = notes.concat(applyFx(condOut.fx, "choice"));
     var outText = personalize((outcome.text || "").trim() || (condOut ? (condOut.text || "").trim() : ""));
-    var archLine = (result === "pass" || result === "mixed" || result === "story") ? archReplyLine(option) : "";
+    var archLine = (result === "pass" || result === "story") ? archReplyLine(option) : "";
     if (archLine) outText = outText ? outText + " " + archLine : archLine;
     if (!outText) outText = personalize((option.desc || "").trim());
     if (!outText) {
@@ -1324,22 +1376,25 @@
     consumeNextMods(chosen.stat);
     ui.useSurge = false;
     var notes = applyFx((e.success && e.success.fx) || {}, "endgame");
+    if (!res.passed && e.complicationFx) notes = notes.concat(applyFx(e.complicationFx, "endgame-complication"));
     var target = (e.success && e.success.next) || e.next || "__ledger__";
     state.ending = e.ending;
     if (!state.flowchart) state.flowchart = { visited: {}, choices: [], endings: {} };
     if (!state.flowchart.endings) state.flowchart.endings = {};
     state.flowchart.endings[e.ending] = {
       at: new Date().toISOString(), result: res.passed ? "clean" : "complication",
+      cost: res.passed ? "" : costText(e.complicationFx),
       label: e.label || e.ending, letter: e.letter || ""
     };
     var reply = personalize(e.desc || "") + (res.passed
       ? " The choice is made. The ledger records it."
-      : " The roll leaves a complication, but the choice is made. The ledger records it.");
+      : " The roll leaves a complication and a cost, but the choice is made. The ledger records it.");
     state.pendingBeat = buildBeat({
       kind: "endgame", sc: sc, optionLabel: e.label, ending: e.ending,
       result: res.passed ? "pass" : "fail",
       title: e.ending + " · " + (res.passed ? "SUCCESS" : "COMPLICATION") + " · " + res.stat + " Check (" + res.total + " vs DC " + res.dc + ")",
-      reply: reply, notes: notes, next: target, roll: { res: res, adv: usedAdv }
+      reply: reply, notes: notes, next: target, roll: { res: res, adv: usedAdv },
+      complication: res.passed ? "" : "The final roll failed: the ending takes its complication epilogue and a cost (" + costText(e.complicationFx) + ")."
     });
     if (res.crit) unlockAch("natural_twenty");
     recordChoice(sc.id, "endgame", e.ending, res.passed ? "PASS" : "FAIL", target, (sc.endgames || []).indexOf(e));
@@ -1361,11 +1416,17 @@
       else if (m.kind === "intel") intel.push(entry);
       else if (m.kind === "secret") secrets.push(entry);
     });
+    var failed = !!(roll && !roll.passed);
+    var hasComp = failed && !!(endgame && endgame.complicationBlocks && endgame.complicationBlocks.length);
+    var compFx = (failed && endgame && endgame.complicationFx) ? endgame.complicationFx : {};
     return {
       ending: endgame ? endgame.ending : (state.ending || "THE WILDCARD"),
       endingLabel: endgame ? endgame.label : "",
       endingDesc: endgame ? endgame.desc : "",
-      epilogue: (endgame && endgame.outcomeBlocks) ? endgame.outcomeBlocks : [],
+      epilogue: hasComp ? endgame.complicationBlocks : ((endgame && endgame.outcomeBlocks) ? endgame.outcomeBlocks : []),
+      complication: hasComp,
+      complicationCost: hasComp ? costText(compFx) : "",
+      complicationFx: hasComp ? compFx : {},
       rollPassed: roll ? !!roll.passed : null,
       heroName: state.profile.heroName, civilianName: state.profile.civilianName,
       origin: state.profile.origin, archetype: state.profile.archetype,
@@ -1374,7 +1435,7 @@
       leagueTrust: state.leagueTrust, nightwingBond: state.nightwingBond,
       temperament: { Paragon: state.temperament.Paragon, Pragmatist: state.temperament.Pragmatist, Ruthless: state.temperament.Ruthless },
       dominant: dominantTemperament(state.temperament, false),
-      hp: state.hp, maxHp: state.maxHp, surges: state.surges,
+      hp: state.hp, maxHp: state.maxHp, surges: state.surges, takenDown: Number(state.takenDown || 0),
       casualties: cas, intel: intel, secrets: secrets,
       flags: Object.assign({}, state.flags),
       savedAt: new Date().toISOString()
@@ -1386,14 +1447,17 @@
     var wrap = el("div", "ledger-panel");
     wrap.appendChild(el("div", "ledger-title", "Final Campaign Ledger · Recorded in Save File"));
     var klass = L.ending === "THE PARAGON" ? "paragon" : L.ending === "THE THREAT" ? "threat" : "wildcard";
-    wrap.appendChild(el("div", "ending-banner " + klass, "ENDING: " + L.ending));
+    wrap.appendChild(el("div", "ending-banner " + klass, "ENDING: " + L.ending + (L.complication ? " · COMPLICATION" : "")));
     if (L.endingLabel) wrap.appendChild(el("div", "offer-sub", L.endingLabel + (L.endingDesc ? " — " + L.endingDesc : "")));
+    wrap.appendChild(el("div", "ledger-address", "The record of " + (L.heroName || "the hero") + " — every door, every choice, every cost."));
+    if (L.complication) wrap.appendChild(el("div", "eg-complication", "Complication ending · final roll failed" + (L.complicationCost ? " — cost: " + L.complicationCost : "") + "."));
 
     // Epilogue from the chosen endgame
     if (L.epilogue && L.epilogue.length) {
       var epi = el("div", "", "");
       epi.style.display = "flex"; epi.style.flexDirection = "column"; epi.style.gap = "8px";
       L.epilogue.forEach(function (b) {
+        if (b.when && !condMet(b.when)) return;
         if (b.t === "say") epi.appendChild(sayRow(b));
         else {
           var p = el("p", "narrative caption-box" + (b.kind === "epilogue" ? " epilogue-note" : ""), personalize(b.text || ""));
@@ -1418,6 +1482,7 @@
     cell("Nightwing's Bond", L.nightwingBond + "%");
     cell("Temperament", "P " + L.temperament.Paragon + " · Prag " + L.temperament.Pragmatist + " · R " + L.temperament.Ruthless + (L.dominant ? " (" + L.dominant + ")" : ""));
     cell("Power Control Tier", "Tier " + L.powerTier + (Number(L.powerTier) === 5 ? " · MAX" : ""));
+    cell("Hit Points", L.hp + " / " + L.maxHp + (L.takenDown ? " · taken down " + L.takenDown + "×" : ""));
     wrap.appendChild(grid);
 
     // Casualty audit
@@ -1463,6 +1528,7 @@
   // -----------------------------------------------------------------------------------
   function updateHud() {
     $("hudHp").textContent = state.hp + "/" + state.maxHp;
+    $("hudHp").setAttribute("title", isBattered() ? "Battered: -1 to all checks at low HP" : "Hit Points");
     $("hudSurges").textContent = state.surges + "/" + state.maxSurges;
     $("hudTier").textContent = "Tier " + state.powerTier;
     $("hudTrust").textContent = state.leagueTrust + "%";
@@ -1507,11 +1573,12 @@
   }
 
   function sayRow(b) {
-    var row = el("div", "dialogue-row " + (b.who || ""));
-    row.appendChild(portraitNode(b));
+    var who = b.who || "";
+    var row = el("div", "dialogue-row " + who);
+    row.appendChild(portraitNode(who === "hero" ? { who: "hero", code: heroCode() } : b));
     var box = el("div", "balloon");
     var nameLine = el("div", "speaker-name");
-    nameLine.appendChild(document.createTextNode(b.name || ""));
+    nameLine.appendChild(document.createTextNode(who === "hero" ? (state.profile.heroName || "You") : personalize(b.name || "")));
     if (b.dir) {
       nameLine.appendChild(document.createTextNode(" "));
       nameLine.appendChild(el("span", "stage-dir", "(" + b.dir + ")"));
@@ -1529,8 +1596,12 @@
       var chip = "CARRYOVER";
       if (b.when.origin) { cls += " origin"; chip = "ORIGIN CALLBACK · " + b.when.origin; }
       else if (b.when.anySecrets || b.when.secret) { cls += " audit"; chip = "TRUST AUDIT · SECRET KEPT"; }
+      else if (b.when.ring) { cls += " ring"; chip = "RING PAYOFF · " + String(b.when.ring).toUpperCase(); }
+      else if (b.when.bondMin !== undefined) { cls += " bond"; chip = "BOND · NIGHTWING'S TRUST"; }
+      else if (b.when.bondMax !== undefined) { cls += " bond"; chip = "BOND · NIGHTWING HOLDS BACK"; }
       var wrap = el("div", cls);
-      wrap.appendChild(el("span", "chip " + (b.when.origin ? "origin" : (b.when.anySecrets || b.when.secret ? "audit" : "")), chip));
+      var chipClass = b.when.origin ? "origin" : (b.when.anySecrets || b.when.secret ? "audit" : (b.when.ring ? "ring" : ((b.when.bondMin !== undefined || b.when.bondMax !== undefined) ? "intel" : "")));
+      wrap.appendChild(el("span", "chip " + chipClass, chip));
       wrap.appendChild(el("div", "cond-text", personalize(b.text || "")));
       return wrap;
     }
@@ -1811,9 +1882,10 @@
     return ch ? (ch.place || ch.title) : (state.profile.origin || "Origin Prologue");
   }
 
-  // Art panel: show art/<sceneId>, else art/<prologueId> for a prologue,
-  // else the blue placeholder box. Each base name is tried as .png, then .jpg. All candidates are
-  // checked in parallel so a missing scene image does not delay the chapter or prologue image.
+  // Art panel: show art/<sceneId>, else the chapter-level fallback art/<chapter.art>,
+  // else art/<prologueId> for a prologue, else the blue placeholder box. Each base name is tried
+  // as .png, then .jpg. All candidates are checked in parallel so a missing scene image does not
+  // delay the chapter fallback or prologue image.
   var ART_EXTS = [".png", ".jpg"];
 
   // Scenes fall back from art/<sceneId> to the prologue plate, then the placeholder box.
@@ -1839,7 +1911,7 @@
     var panel = $("artPanel"), img = $("artImg");
     if (!panel || !img || !panel.classList) return;
     var beat = sceneBeat(sc);
-    panel.classList.remove("beat-s1", "beat-s2", "beat-s3");
+    for (var bc = 1; bc <= 9; bc++) panel.classList.remove("beat-s" + bc);
     panel.classList.add("beat-" + beat);
     // Portrait layer for the dialogue/setup beat.
     var portraitEl = $("artPortrait");
@@ -1871,6 +1943,8 @@
     // Final ledger page: show art/ending_<slug>.jpg or .png for the chosen ending.
     if (isLedgerScene(sc) && endingSlug()) bases.push("art/ending_" + endingSlug());
     if (pr && pr.id) bases.push("art/" + pr.id);
+    // Chapter-level fallback: every issue scene has a plate even without its own scene image.
+    if (ch && ch.art && ch.art !== sc.id) bases.push("art/" + ch.art);
     var sources = [];
     bases.forEach(function (b) { ART_EXTS.forEach(function (x) { sources.push(b + x); }); });
     var results = sources.map(function (s) {
@@ -1996,6 +2070,12 @@
       body.appendChild(pn);
     }
     var ringPending = !!(sc.ring && !state.ringAccepted);
+    if (!isLedger && isBattered()) {
+      var bn = el("div", "cond-block bond");
+      bn.appendChild(el("span", "chip casualty", "BATTERED · −1 TO ALL CHECKS"));
+      bn.appendChild(el("div", "cond-text", "You are down to " + state.hp + "/" + state.maxHp + " HP. Every check takes −1 until you recover."));
+      body.appendChild(bn);
+    }
     if (ringPending) body.appendChild(ringPanel(sc));
 
     // Ledger
@@ -2076,10 +2156,11 @@
     return !!(state.flowchart && ((state.flowchart.visited && state.flowchart.visited[id]) || state.entered[id]));
   }
   function sceneOrderKey(id) {
-    var m = /_s(\d+[ab]?)$/.exec(id);
+    var m = /_s(\d+)([a-c]?)$/.exec(id);
     if (!m) return 9;
     var n = parseInt(m[1], 10);
-    var suffix = m[1].replace(/^\d+/, "");
+    var suffix = m[2];
+    if (!suffix) return n + (n === 2 ? 0.3 : 0.0);
     return n + (suffix === "a" ? 0.1 : suffix === "b" ? 0.2 : 0.3);
   }
   function shortSceneTitle(t) {
@@ -2112,12 +2193,14 @@
     var visited = flowVisited(sc.id);
     var recs = ((state.flowchart && state.flowchart.choices) || []).filter(function (r) { return r.sceneId === sc.id; });
     var branch = /_s2a$/.test(sc.id) ? "2A" : /_s2b$/.test(sc.id) ? "2B" : "";
-    var node = el("div", "fc-node" + (visited ? " visited" : " locked") + (branch ? " branch" : ""));
+    var routeCode = sc.entryVariant ? String(sc.label || "Route").replace(/^Scene\s+/, "") : "";
+    var node = el("div", "fc-node" + (visited ? " visited" : " locked") + ((branch || routeCode) ? " branch" : ""));
     node.setAttribute("data-scene", sc.id);
     node.setAttribute("data-visited", visited ? "true" : "false");
     var top = el("div", "fc-node-top");
     top.appendChild(el("span", "fc-label", sc.label || "Scene"));
     if (branch) top.appendChild(el("span", "fc-tag branch", branch + " BRANCH"));
+    if (routeCode) top.appendChild(el("span", "fc-tag branch", routeCode + " ROUTE"));
     if (sc.ring) top.appendChild(el("span", "fc-tag ring", "RING LOCK"));
     if (sc.counterOffer) top.appendChild(el("span", "fc-tag offer" + (recs.some(function (r) { return r.kind === "offer"; }) ? " on" : ""), "COUNTER-OFFER · " + sc.counterOffer.kind));
     if (sc.endgames && sc.endgames.length) top.appendChild(el("span", "fc-tag branch", "ENDGAME"));
@@ -2130,7 +2213,7 @@
     node.appendChild(el("div", "fc-title", titleText));
 
     if (!visited) {
-      var note = branch ? "Alternate branch — not taken this run."
+      var note = (branch || routeCode) ? "Alternate branch — not taken this run."
         : (isLedgerScene(sc) ? "Locked until an endgame is chosen."
           : (chapterReached ? "Not reached on this path." : "Undiscovered — reach this chapter to reveal it."));
       node.appendChild(el("div", "fc-locked-note", note));
@@ -2188,7 +2271,7 @@
         en.appendChild(et);
         if (on) {
           en.appendChild(el("div", "fc-ending-desc", personalize(e.desc || "")));
-          en.appendChild(el("div", "fc-ending-note", (info.result === "clean" ? "Clean landing · endgame roll passed" : "Complication · endgame roll failed") + (info.at ? " · " + String(info.at).slice(0, 10) : "")));
+          en.appendChild(el("div", "fc-ending-note", (info.result === "clean" ? "Clean landing · endgame roll passed" : "Complication · endgame roll failed" + (info.cost ? " · cost: " + info.cost : "")) + (info.at ? " · " + String(info.at).slice(0, 10) : "")));
         } else {
           en.appendChild(el("div", "fc-ending-desc", "Locked. Reach Issue 99 and pick this endgame path to reveal its title and epilogue."));
         }
@@ -2281,7 +2364,7 @@
       c.appendChild(el("div", "v", String(v)));
       cols.appendChild(c);
     }
-    cell("Hit Points", state.hp + " / " + state.maxHp);
+    cell("Hit Points", state.hp + " / " + state.maxHp + (isBattered() ? " · Battered (−1 to all checks)" : "") + (state.takenDown ? " · taken down " + state.takenDown + "×" : ""));
     cell("Heroic Surges", state.surges + " / " + state.maxSurges);
     cell("League Trust", state.leagueTrust + "%");
     cell("Nightwing's Bond", state.nightwingBond + "%");
@@ -2411,7 +2494,7 @@
     $("dvDc").textContent = String(10 + draftPowerMod() + 1);
     $("dvFlaw").textContent = fs + " −1";
     var orig = ORIGINS.filter(function (o) { return o.name === draft.origin; })[0];
-    $("originHint").textContent = "Prologue: " + (orig ? orig.tagline + " (" + orig.name + ")" : "") + ". HP = 12 + (Resilience × 2). Power Save DC = 10 + Power Stat + Power Tier. Your −1 ability is your Signature Flaw and triggers an automatic complication beat in every chapter. HP carries over between chapters; you patch up 1 HP at the start of each new chapter.";
+    $("originHint").textContent = "Prologue: " + (orig ? orig.tagline + " (" + orig.name + ")" : "") + ". HP = 12 + (Resilience × 2). Power Save DC = 10 + Power Stat + Power Tier. Your −1 ability is your Signature Flaw and triggers an automatic complication beat in every chapter. HP carries over between chapters; you patch up 1 HP at the start of each new chapter. At 25% HP or less you are Battered (−1 to all checks). At 0 HP you are taken down: field-patched to 3 HP, −5% League Trust, +1 Red.";
     validateDraft();
   }
 

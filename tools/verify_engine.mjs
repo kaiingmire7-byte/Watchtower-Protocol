@@ -403,6 +403,79 @@ group("ring", () => {
   check("ring", "locked ring persists into Issue 50 and the sheet", stat(b4).lockedRing === "Blue" && b4.el("sheetBody").textContent.includes("Blue — Hope"), b4.el("sheetBody").textContent.slice(0, 140));
 });
 
+// ---------- ring, bond and HP payoffs (Issues 14–99) ----------
+group("payoff", () => {
+  // Ring color changes the scene and the check math after Issue 49.
+  const gr = bootState(mk({ sceneId: "ch50_s1", chapterNum: 50, entered: {}, lockedRing: "Green" }));
+  const grs = stat(gr), grb = gr.el("sceneBody").textContent;
+  check("payoff", "Green ring adds a payoff block and +1 on Scene 2 Composure checks at Issue 50", grb.includes("RING PAYOFF · GREEN") && grb.includes("hard emerald wall") && grs.activeMods.some((m) => m.kind === "bonus" && m.scope === "S2" && m.stats.join() === "Composure" && m.delta === 1) && !grb.includes("RING PAYOFF · BLUE") && grs.leagueTrust === 50, grb.slice(-220));
+  const blue = bootState(mk({ sceneId: "ch50_s1", chapterNum: 50, entered: {}, lockedRing: "Blue" }));
+  check("payoff", "Blue ring raises League Trust by 5% at Issue 50", stat(blue).leagueTrust === 55 && blue.el("sceneBody").textContent.includes("RING PAYOFF · BLUE"), J({ t: stat(blue).leagueTrust }));
+  const indigo = bootState(mk({ sceneId: "ch59_s1", chapterNum: 59, entered: {}, lockedRing: "Indigo", hp: 8 }));
+  check("payoff", "Indigo ring heals 1 HP at Issue 59", stat(indigo).hp === 9 && indigo.el("sceneBody").textContent.includes("RING PAYOFF · INDIGO"), J({ hp: stat(indigo).hp }));
+  const orange = bootState(mk({ sceneId: "ch50_s1b", chapterNum: 50, entered: {}, lockedRing: "Orange" }));
+  check("payoff", "Orange ring pays off on the Issue 50 Scene 1B route too", orange.el("sceneBody").textContent.includes("RING PAYOFF · ORANGE") && stat(orange).activeMods.some((m) => m.kind === "bonus" && m.scope === "S2" && m.stats.join() === "Tactics" && m.delta === 1), orange.el("sceneBody").textContent.slice(-160));
+  const noRing = bootState(mk({ sceneId: "ch50_s1", chapterNum: 50, entered: {}, lockedRing: null }));
+  check("payoff", "without a locked ring no ring payoff block or bonus applies", !noRing.el("sceneBody").textContent.includes("RING PAYOFF") && !stat(noRing).activeMods.some((m) => m.kind === "bonus" && m.scope === "S2" && m.stats.join() === "Composure" && m.delta === 1), J(stat(noRing).activeMods));
+
+  const egBase = { sceneId: "ch99_s1", chapterNum: 99, entered: {}, powerTier: 5, leagueTrust: 70, nightwingBond: 50, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 }, flags: { origin: "relic" }, secrets: {} };
+  const egFail = bootState(mk(Object.assign({}, egBase, { lockedRing: null })));
+  egFail.setRandom(() => 0.55); // d20 12
+  clickText(egFail.el("choices"), "Choose THE PARAGON");
+  const egPass = bootState(mk(Object.assign({}, egBase, { lockedRing: "Green" })));
+  const egPassState = stat(egPass);
+  check("payoff", "Green ring adds a Scene 1 Composure bonus at Issue 99", egPass.el("sceneBody").textContent.includes("RING PAYOFF · GREEN") && egPassState.activeMods.some((m) => m.kind === "bonus" && m.scope === "S1" && m.stats.join() === "Composure" && m.delta === 1) && egPassState.leagueTrust === 70, J({ mods: egPassState.activeMods, t: egPassState.leagueTrust }));
+  egPass.setRandom(() => 0.55); // d20 12 + Composure 1 = 13 vs DC 13
+  clickText(egPass.el("choices"), "Choose THE PARAGON");
+  check("payoff", "the Green ring flips the Paragon endgame roll from failure to success", stat(egFail).pendingBeat && stat(egFail).pendingBeat.result === "fail" && stat(egPass).pendingBeat && stat(egPass).pendingBeat.result === "pass", J({ f: stat(egFail).pendingBeat && stat(egFail).pendingBeat.result, p: stat(egPass).pendingBeat && stat(egPass).pendingBeat.result }));
+  continueBeat(egPass);
+  const egLedger = stat(egPass).ledger;
+  check("payoff", "the endgame ledger stores takenDown", egLedger && egLedger.ending === "THE PARAGON" && egLedger.takenDown === 0, J(egLedger && { e: egLedger.ending, td: egLedger.takenDown }));
+
+  // Nightwing's Bond: high bond helps, low bond hurts, middle stays neutral.
+  const bh = bootState(mk({ sceneId: "ch14_s1", chapterNum: 14, entered: {}, nightwingBond: 70 }));
+  const bhb = bh.el("sceneBody").textContent;
+  check("payoff", "high Nightwing Bond shows a trust block and +1 on Scene 2 checks", bhb.includes("BOND · NIGHTWING'S TRUST") && bhb.includes("slides the owl coin") && stat(bh).activeMods.some((m) => m.kind === "bonus" && m.scope === "S2" && m.stats.join() === "*" && m.delta === 1) && !bhb.includes("NIGHTWING HOLDS BACK"), bhb.slice(-180));
+  const bl = bootState(mk({ sceneId: "ch14_s1", chapterNum: 14, entered: {}, nightwingBond: 20 }));
+  const blb = bl.el("sceneBody").textContent;
+  check("payoff", "low Nightwing Bond shows a strain block and +1 DC on Scene 2 checks", blb.includes("BOND · NIGHTWING HOLDS BACK") && blb.includes("keeps the owl coin under his palm") && blb.includes("before he shares it") && stat(bl).activeMods.some((m) => m.kind === "dc" && m.scope === "S2" && m.stats.join() === "*" && m.delta === 1) && !blb.includes("NIGHTWING'S TRUST"), blb.slice(-180));
+  const bm = bootState(mk({ sceneId: "ch14_s1", chapterNum: 14, entered: {}, nightwingBond: 50 }));
+  check("payoff", "middle Nightwing Bond leaves both bond blocks hidden", !bm.el("sceneBody").textContent.includes("BOND · NIGHTWING") && !stat(bm).activeMods.some((m) => (m.kind === "bonus" || m.kind === "dc") && m.scope === "S2" && m.stats.join() === "*"), J(stat(bm).activeMods));
+  const b98h = bootState(mk({ sceneId: "ch98_s4", chapterNum: 98, entered: {}, nightwingBond: 70 }));
+  const b98l = bootState(mk({ sceneId: "ch98_s4", chapterNum: 98, entered: {}, nightwingBond: 20 }));
+  const b98hb = b98h.el("choices").textContent, b98lb = b98l.el("choices").textContent;
+  check("payoff", "Nightwing Bond changes the Scene 4 check badges at Issue 98 (+1 vs +1 DC)", b98hb.includes("Composure +1 · DC 14") && b98lb.includes("Composure +0 · DC 15") && b98h.el("sceneBody").textContent.includes("BOND · NIGHTWING'S TRUST") && b98l.el("sceneBody").textContent.includes("BOND · NIGHTWING HOLDS BACK"), J({ h: b98hb.slice(0, 80), l: b98lb.slice(0, 80) }));
+  const rH = bootState(mk({ sceneId: "ch98_s4", chapterNum: 98, entered: {}, nightwingBond: 70 }));
+  const rL = bootState(mk({ sceneId: "ch98_s4", chapterNum: 98, entered: {}, nightwingBond: 20 }));
+  [rH, rL].forEach((x) => { x.setRandom(() => 0.6); clickText(x.el("choices"), "Answer Him with Your Own Name"); });
+  check("payoff", "Nightwing Bond decides the same Issue 98 roll (high bond passes, low bond fails)", stat(rH).pendingBeat && stat(rH).pendingBeat.result === "pass" && stat(rL).pendingBeat && stat(rL).pendingBeat.result === "fail", J({ h: stat(rH).pendingBeat && stat(rH).pendingBeat.result, l: stat(rL).pendingBeat && stat(rL).pendingBeat.result }));
+  const b99h = bootState(mk(Object.assign({}, egBase, { lockedRing: null, nightwingBond: 70 })));
+  check("payoff", "high Nightwing Bond adds +1 on Issue 99 Scene 1 endgame checks", b99h.el("sceneBody").textContent.includes("BOND · NIGHTWING'S TRUST") && stat(b99h).activeMods.some((m) => m.kind === "bonus" && m.scope === "S1" && m.stats.join() === "*" && m.delta === 1), J(stat(b99h).activeMods));
+
+  // HP: Battered at 25% or less, Taken Down at 0.
+  const hb3 = bootState(mk({ sceneId: "ch13_s1", chapterNum: 13, entered: {}, hp: 3 }));
+  const hb4 = bootState(mk({ sceneId: "ch13_s1", chapterNum: 13, entered: {}, hp: 4 }));
+  check("payoff", "Battered activates at 3/14 HP and shows a notice and a −1 check penalty", hb3.el("sceneBody").textContent.includes("BATTERED · −1 TO ALL CHECKS") && hb3.el("choices").textContent.includes("Tactics +1 · DC 12") && !hb4.el("sceneBody").textContent.includes("BATTERED · −1 TO ALL CHECKS") && hb4.el("choices").textContent.includes("Tactics +2 · DC 12"), J({ l: hb3.el("choices").textContent.slice(0, 120), n: hb4.el("choices").textContent.slice(0, 120) }));
+  const rollOk = bootState(mk({ sceneId: "ch13_s1", chapterNum: 13, entered: {}, hp: 4 }));
+  const rollBad = bootState(mk({ sceneId: "ch13_s1", chapterNum: 13, entered: {}, hp: 3 }));
+  [rollOk, rollBad].forEach((x) => { x.setRandom(() => 0.45); clickText(x.el("choices"), "Cut the Slip Lights & Drop"); });
+  check("payoff", "Battered turns a passing Scene 1 roll (d20 10 + Tactics) into a mixed result", stat(rollOk).pendingBeat && stat(rollOk).pendingBeat.result === "pass" && stat(rollBad).pendingBeat && stat(rollBad).pendingBeat.result === "mixed", J({ ok: stat(rollOk).pendingBeat && stat(rollOk).pendingBeat.result, bad: stat(rollBad).pendingBeat && stat(rollBad).pendingBeat.result }));
+  const td = bootState(mk({ sceneId: "ch49_s3", chapterNum: 49, entered: {}, hp: 1, leagueTrust: 50 }));
+  td.setRandom(() => 0);
+  clickText(td.el("choices"), "Take the Sector Line with Lantern");
+  const tds = stat(td), tdt = td.el("beatWrap").textContent;
+  check("payoff", "0 HP: taken down, field-patched to 3 HP, −5% League Trust, +1 Red", tds.hp === 3 && tds.takenDown === 1 && tds.leagueTrust === 45 && tds.lantern.Red === 1 && tds.pendingBeat && tds.pendingBeat.result === "fail" && tdt.includes("Taken down: field patch to 3 HP") && tdt.includes("-5% League Trust") && tdt.includes("+1 Red") && tds.log.some((l) => l.includes("Taken down")), J({ hp: tds.hp, td: tds.takenDown, t: tds.leagueTrust, r: tds.lantern.Red }));
+  check("payoff", "after being taken down, the hero is Battered in the same scene", td.el("sceneBody").textContent.includes("BATTERED · −1 TO ALL CHECKS"), td.el("sceneBody").textContent.slice(-160));
+  const tdFlaw = bootState(mk({ sceneId: "ch12_s2", chapterNum: 12, entered: {}, hp: 1, leagueTrust: 50, hpDelay: [{ scope: "S2", delta: -1, source: "flaw" }] }));
+  check("payoff", "delayed Signature Flaw damage can also take the hero down to 0 HP", stat(tdFlaw).hp === 3 && stat(tdFlaw).takenDown === 1 && stat(tdFlaw).leagueTrust === 45 && stat(tdFlaw).lantern.Red === 1 && stat(tdFlaw).hpDelay.length === 0, J({ hp: stat(tdFlaw).hp, td: stat(tdFlaw).takenDown, delay: stat(tdFlaw).hpDelay }));
+  const sh = bootState(mk({ sceneId: "ch13_s1", chapterNum: 13, entered: {}, hp: 3, takenDown: 2 }));
+  sh.el("btnSheet").click();
+  check("payoff", "sheet shows Battered and the taken-down count", sh.el("sheetBody").textContent.includes("Battered (−1 to all checks)") && sh.el("sheetBody").textContent.includes("taken down 2×"), sh.el("sheetBody").textContent.slice(0, 220));
+  const led = bootState(mk({ sceneId: "ch100_s1", chapterNum: 100, entered: {}, hp: 5, takenDown: 2 }));
+  const ledBody = led.el("sceneBody").textContent;
+  check("payoff", "ledger shows Hit Points and the taken-down count", ledBody.includes("Hit Points") && ledBody.includes("5 / 14 · taken down 2×"), ledBody.slice(0, 220));
+});
+
 // ---------- Table-Talk / Improv + Signature Flaw shapes ----------
 group("improv", () => {
   const b = bootState(mk({ sceneId: "ch13_s1", chapterNum: 13, entered: {}, surges: 2 }));
@@ -477,15 +550,26 @@ group("beat", () => {
   continueBeat(p);
   check("beat", "Continue advances from ch2_s1 to ch2_s2", stat(p).sceneId === "ch2_s2");
 
-  // Mixed result: check without a fail outcome
+  // Mixed result: check without a fail bullet has its own text and weaker effects
   const m = bootState(mk({ sceneId: "ch2_s1", chapterNum: 2, entered: {} }));
   m.setRandom(() => 0);
   clickText(m.el("choices"), "Own the Pressure");
   const ms = stat(m);
   const mt = m.el("beatWrap").textContent;
-  check("beat", "dialogue check without a fail bullet resolves as MIXED and applies the success outcome", ms.pendingBeat && ms.pendingBeat.result === "mixed" && mt.includes("MIXED RESULT · Composure Check (1 vs DC 10)") && mt.includes("Good. Keep that feeling.") && mt.includes("MIXED") && ms.sceneId === "ch2_s1" && ms.flowchart.choices.some((c) => c.kind === "option" && c.result === "MIXED"), mt.slice(0, 220));
+  check("beat", "dialogue check without a fail bullet resolves MIXED with its own text and weaker effects", ms.pendingBeat && ms.pendingBeat.result === "mixed" && mt.includes("MIXED RESULT · Composure Check (1 vs DC 10)") && mt.includes("Nightwing nods once.") && !mt.includes("Good. Keep that feeling.") && mt.includes("+5% Nightwing's Bond") && mt.includes("+1 Indigo") && !mt.includes("+10% Nightwing's Bond") && ms.nightwingBond === 55 && ms.lantern.Indigo === 1 && ms.sceneId === "ch2_s1" && ms.flowchart.choices.some((c) => c.kind === "option" && c.result === "MIXED"), mt.slice(0, 240));
   continueBeat(m);
   check("beat", "Continue after a mixed beat advances to ch2_s2", stat(m).sceneId === "ch2_s2");
+
+  // Generated mixed result on a late-issue check with no written fail bullet and no success fx
+  const gOpt = getSc("ch13_s1").options.find((o) => o.label === "Cut the Slip Lights & Drop");
+  const g = bootState(mk({ sceneId: "ch13_s1", chapterNum: 13, entered: {} }));
+  g.setRandom(() => 0);
+  clickText(g.el("choices"), "Cut the Slip Lights & Drop");
+  const gs = stat(g);
+  const gt = g.el("beatWrap").textContent;
+  check("beat", "late-issue check without a fail bullet resolves MIXED with generated text and a weaker effect", !!gOpt && !!gOpt.mixed && gs.pendingBeat && gs.pendingBeat.result === "mixed" && gt.includes("MIXED RESULT") && gt.includes(gOpt.mixed.text.slice(0, 40)) && !gt.includes("You pull it off.") && gs.leagueTrust === 49 && gs.sceneId === "ch13_s1", gt.slice(0, 220));
+  continueBeat(g);
+  check("beat", "Continue after the generated mixed beat advances to ch13_s2", stat(g).sceneId === "ch13_s2");
 
   // Surge toggle with advantage
   const bs = bootState(mk({ sceneId: "ch3_s1", chapterNum: 3, entered: {}, surges: 2 }));
@@ -654,6 +738,14 @@ group("hero-name", () => {
   const late = bootState(mk({ sceneId: "ch98_s1", chapterNum: 98, entered: {} }));
   const lb = late.el("sceneBody").textContent;
   check("hero-name", "late-campaign NPC dialogue keeps the hero's name", lb.includes("this is what it was for, Harness.") && !lb.includes("{hero}"), lb.slice(0, 160));
+  const heroRows = walk(b.el("sceneBody")).filter((n) => typeof n.className === "string" && n.className.split(/\s+/).includes("dialogue-row") && n.className.split(/\s+/).includes("hero"));
+  check("hero-name", "Issue 2 shows a hero spoken line with the hero's name as speaker", heroRows.length === 1 && heroRows[0].textContent.includes("Harness") && heroRows[0].textContent.includes("Then I'll try to fail with style.") && body.includes("No promises, Harness. He grades everything."), heroRows.map((n) => n.textContent.slice(0, 100)).join(" | "));
+  const customHero = bootState(mk({ sceneId: "ch2_s1", chapterNum: 2, entered: {}, profile: Object.assign({}, base.profile, { heroName: "Tally" }) }));
+  const chBody = customHero.el("sceneBody").textContent;
+  check("hero-name", "a custom hero name drives both hero speech and an NPC name-address", chBody.includes("No promises, Tally. He grades everything.") && chBody.includes("Then I'll try to fail with style.") && !chBody.includes("{hero}") && !chBody.includes("Harness"), chBody.slice(0, 160));
+  const prel = bootState(mk({ sceneId: "pro_relic_3", chapterNum: 0, entered: {} }));
+  const prelHero = walk(prel.el("sceneBody")).filter((n) => typeof n.className === "string" && n.className.split(/\s+/).includes("dialogue-row") && n.className.split(/\s+/).includes("hero"));
+  check("hero-name", "the Alien Relic prologue closes with a hero spoken line", prelHero.length === 1 && prel.el("sceneBody").textContent.includes("I'll come upstairs. But I want answers before anyone puts a scanner on me.") && prelHero[0].textContent.includes("Harness"), prelHero.map((n) => n.textContent.slice(0, 80)).join(" | "));
 });
 
 // ---------- Endgames + Issue 99/100 ledger ----------
@@ -663,6 +755,7 @@ const ENDGAME_FX = {
   "THE THREAT": { trust: -25, bond: 0, lantern: { Red: 2, Orange: 2 }, banner: "threat", flag: "threat" }
 };
 const hasBanner = (root, cls) => walk(root).filter((n) => { const c = String(n.className || "").split(/\s+/); return c.includes("ending-banner") && c.includes(cls); }).length;
+const egOf = (name) => getSc("ch99_s1").endgames.find((x) => x.ending === name);
 group("ledger", () => {
   const seed = (overrides) => {
     const b = bootState(mk(Object.assign({
@@ -697,7 +790,7 @@ group("ledger", () => {
     check("ledger", `${e.ending}: success fx apply the ending flag, meter and lantern deltas`, mid.flags.endgame === fx.flag && mid.leagueTrust === 60 + fx.trust && mid.nightwingBond === 60 + fx.bond && Object.keys(fx.lantern).every((c) => mid.lantern[c] === (c === "Blue" ? 5 : c === "Green" ? 1 : 0) + fx.lantern[c]), J({ flags: mid.flags, trust: mid.leagueTrust, bond: mid.nightwingBond, lantern: mid.lantern }));
     continueBeat(b);
     const s2 = stat(b);
-    check("ledger", `${e.ending}: Continue records ending + ledger, then stops on ch99_s2 (The Closing Flash)`, s2.sceneId === "ch99_s2" && s2.pendingBeat === null && s2.ending === e.ending && s2.ledger && s2.ledger.ending === e.ending && s2.ledger.rollPassed === true && s2.ledger.epilogue.length === 4 && b.el("sceneBody").textContent.includes("A blinding column of light") && !!findButton(b.el("choices"), "Continue — Next Issue") && buttons(b.el("choices")).length === 1, J({ scene: s2.sceneId, L: s2.ledger && s2.ledger.ending }));
+    check("ledger", `${e.ending}: Continue records ending + ledger, then stops on ch99_s2 (The Closing Flash)`, s2.sceneId === "ch99_s2" && s2.pendingBeat === null && s2.ending === e.ending && s2.ledger && s2.ledger.ending === e.ending && s2.ledger.rollPassed === true && s2.ledger.epilogue.length === e.outcomeBlocks.length && b.el("sceneBody").textContent.includes("A blinding column of light") && !!findButton(b.el("choices"), "Continue — Next Issue") && buttons(b.el("choices")).length === 1, J({ scene: s2.sceneId, L: s2.ledger && s2.ledger.ending }));
     const L = s2.ledger;
     check("ledger", `${e.ending}: ledger stores hero, Origin, ring, Tier 5, HP, meters`, L.heroName === "Harness" && L.civilianName === "Rae Holt" && L.origin === "Alien Relic" && L.lockedRing === "Blue" && L.powerTier === 5 && L.hp === 9 && L.leagueTrust === 60 + fx.trust && L.nightwingBond === 60 + fx.bond, J({ hero: L.heroName, trust: L.leagueTrust, bond: L.nightwingBond, ring: L.lockedRing }));
     clickText(b.el("choices"), "Continue — Next Issue");
@@ -706,8 +799,10 @@ group("ledger", () => {
     const L3 = s3.ledger;
     check("ledger", `${e.ending}: ch99_s2 Continue opens the ledger at Issue 100 (ch100_s1)`, s3.sceneId === "ch100_s1" && s3.chapterNum === 100 && b.el("sceneChapter").textContent === "Issue 100 of 100 · Epilogue: The Three Endgames" && s3.pendingBeat === null && !!s3.flowchart.visited.ch100_s1 && s3.flowchart.endings[e.ending].result === "clean", J({ scene: s3.sceneId, ch: s3.chapterNum }));
     check("ledger", `${e.ending}: the ledger opens without an Issue 100 patch-up block or mission reset`, s3.patchNotice === null && !body.includes("PATCH-UP") && s3.hp === 9 && s3.surges === 2, J({ hp: s3.hp, surges: s3.surges, patch: s3.patchNotice }));
-    check("ledger", `${e.ending}: ledger banner, label and epilogue caption with FIN.`, body.includes("ENDING: " + e.ending) && body.includes("Final Campaign Ledger · Recorded in Save File") && body.includes("Endgame " + e.letter + " — " + e.ending) && body.includes("Closing Caption:") && body.includes("FIN.") && L3.endingLabel.startsWith("Endgame " + e.letter) && L3.epilogue.length === 4 && L3.epilogue[3].kind === "epilogue" && /FIN\./.test(L3.epilogue[3].text), body.slice(0, 160));
+    check("ledger", `${e.ending}: ledger banner, label and epilogue caption with FIN.`, body.includes("ENDING: " + e.ending) && body.includes("Final Campaign Ledger · Recorded in Save File") && body.includes("Endgame " + e.letter + " — " + e.ending) && body.includes("Closing Caption:") && body.includes("FIN.") && L3.endingLabel.startsWith("Endgame " + e.letter) && L3.epilogue.length === e.outcomeBlocks.length && L3.epilogue[L3.epilogue.length - 1].kind === "epilogue" && /FIN\./.test(L3.epilogue[L3.epilogue.length - 1].text), body.slice(0, 160));
     check("ledger", `${e.ending}: ending banner has the ${fx.banner} class, and epilogue dialogue renders`, countClass(b.el("sceneBody"), "ending-banner") === 1 && hasBanner(b.el("sceneBody"), fx.banner) === 1 && L3.epilogue.some((x) => x.t === "say") && walk(b.el("sceneBody")).filter((n) => String(n.className || "").includes("epilogue-note")).length === 1, "banner=" + hasBanner(b.el("sceneBody"), fx.banner));
+    check("ledger", `${e.ending}: ledger addresses the hero by name and the epilogue gives the hero a spoken line`, body.includes("The record of Harness — every door, every choice, every cost.") && L3.epilogue.some((x) => x.t === "say" && x.who === "hero") && walk(b.el("sceneBody")).filter((n) => typeof n.className === "string" && n.className.split(/\s+/).includes("dialogue-row") && n.className.split(/\s+/).includes("hero")).length === 1, body.slice(0, 150));
+    check("ledger", `${e.ending}: clean landing stores no complication cost or marker`, L3.complication === false && L3.complicationCost === "" && countClass(b.el("sceneBody"), "eg-complication") === 0 && !body.includes(" · COMPLICATION"), J({ comp: L3.complication, cost: L3.complicationCost }));
     epilogues.add(L3.epilogue.map((x) => x.text || "").join("\n"));
     if (e.ending === "THE PARAGON") {
       check("ledger", "audit lists 93 casualties, 102 intel leads and 1 secret", L3.casualties.length === 93 && L3.intel.length === 102 && L3.secrets.length === 1 && L3.casualties.filter((c) => c.on).length === 1 && L3.intel.filter((c) => c.on).length === 1 && L3.secrets.filter((c) => c.on).length === 1, J({ c: L3.casualties.length, i: L3.intel.length, s: L3.secrets.length, on: [L3.casualties.filter((c) => c.on).length, L3.intel.filter((c) => c.on).length, L3.secrets.filter((c) => c.on).length] }));
@@ -720,6 +815,26 @@ group("ledger", () => {
     }
   }
   check("ledger", "the three endings have three different epilogues", epilogues.size === 3, String(epilogues.size));
+
+  // Origin-specific epilogue note: the ledger renders only the note for the run's origin.
+  const originNoteStarts = {
+    "Alien Relic": "The off-world relic that fused to you at Berth 7 rests quiet at last.",
+    "Lab Accident": "The lab accident at Sub-Level 2 took your old life.",
+    "Metagene": "A trapped neighbor on a fire escape woke what was always in you."
+  };
+  const originFlags = { "Alien Relic": "relic", "Lab Accident": "lab", "Metagene": "metagene" };
+  for (const originName of ["Alien Relic", "Lab Accident", "Metagene"]) {
+    const bo = seed(Object.assign({}, gateFor["THE PARAGON"], {
+      profile: Object.assign({}, base.profile, { origin: originName }),
+      flags: { origin: originFlags[originName], clerk_critical: true, ch2_drill_clean: true }
+    }));
+    clickText(bo.el("choices"), "Choose THE PARAGON");
+    continueBeat(bo);
+    clickText(bo.el("choices"), "Continue — Next Issue");
+    const ot = bo.el("sceneBody").textContent;
+    const otherHits = Object.keys(originNoteStarts).filter((o) => o !== originName && ot.includes(originNoteStarts[o]));
+    check("ledger", `Paragon epilogue shows only the ${originName} origin note`, ot.includes(originNoteStarts[originName]) && otherHits.length === 0, J({ origin: originName, otherHits }));
+  }
 
   // Gating: trust, temperament and casualties decide which endings open.
   const gPar = seed({ leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 } });
@@ -740,6 +855,7 @@ group("ledger", () => {
   // Failed endgame roll: complication beat, ledger marked rollPassed false, still reaches the ledger.
   const bf = bootState(mk({
     sceneId: "ch99_s1", chapterNum: 99, lockedRing: "Blue", powerTier: 5, entered: {},
+    leagueTrust: 60, nightwingBond: 60, hp: 9,
     flags: { origin: "relic", clerk_critical: true }, secrets: {}
   }));
   bf.setRandom(() => 0); // d20 1 -> fumble
@@ -747,12 +863,41 @@ group("ledger", () => {
   const mf = stat(bf);
   const mft = bf.el("beatWrap").textContent;
   check("ledger", "failed endgame beat shows COMPLICATION before ch99_s2", mf.sceneId === "ch99_s1" && mf.pendingBeat && mf.pendingBeat.kind === "endgame" && mf.pendingBeat.result === "fail" && mft.includes("THE WILDCARD · COMPLICATION") && mft.includes("COMPLICATION") && mft.includes("complication") && !!findButton(bf.el("beatWrap"), "Continue — Scene 2"), mft.slice(0, 160));
+  check("ledger", "failed endgame beat applies the Wildcard complication cost (-10% Bond, -1 HP) on top of the ending fx", mf.leagueTrust === 60 && mf.nightwingBond === 75 && mf.hp === 8 && mf.flags.endgame === "wildcard" && mft.includes("-10% Nightwing's Bond") && mft.includes("-1 HP") && mft.includes("complication and a cost"), J({ trust: mf.leagueTrust, bond: mf.nightwingBond, hp: mf.hp }));
   check("ledger", "failed endgame does not unlock Zero-Casualty Run when a casualty exists, but unlocks the ending", !!mf.achievements.ending_wildcard && !mf.achievements.zero_casualty_run, J(Object.keys(mf.achievements || {})));
   continueBeat(bf);
   const sf = stat(bf);
-  check("ledger", "failed endgame roll records the ending with rollPassed false and complication flow", sf.sceneId === "ch99_s2" && sf.ledger.ending === "THE WILDCARD" && sf.ledger.rollPassed === false && sf.flowchart.endings["THE WILDCARD"].result === "complication", J({ scene: sf.sceneId, L: sf.ledger && sf.ledger.rollPassed }));
+  check("ledger", "failed endgame roll records the ending with rollPassed false, cost and complication epilogue", sf.sceneId === "ch99_s2" && sf.ledger.ending === "THE WILDCARD" && sf.ledger.rollPassed === false && sf.ledger.complication === true && sf.ledger.complicationCost === "-10% Nightwing's Bond, -1 HP" && sf.ledger.epilogue.length === egOf("THE WILDCARD").complicationBlocks.length && sf.ledger.epilogue.some((x) => x.t === "say" && x.who === "hero") && sf.flowchart.endings["THE WILDCARD"].result === "complication" && sf.flowchart.endings["THE WILDCARD"].cost === "-10% Nightwing's Bond, -1 HP", J({ scene: sf.sceneId, L: sf.ledger && { roll: sf.ledger.rollPassed, comp: sf.ledger.complication, cost: sf.ledger.complicationCost, len: sf.ledger.epilogue && sf.ledger.epilogue.length } }));
   clickText(bf.el("choices"), "Continue — Next Issue");
-  check("ledger", "failed endgame still reaches the Issue 100 ledger with its Wildcard epilogue", stat(bf).sceneId === "ch100_s1" && bf.el("sceneBody").textContent.includes("ENDING: THE WILDCARD") && hasBanner(bf.el("sceneBody"), "wildcard") === 1 && stat(bf).ledger.epilogue.length === 4);
+  const bfBody = bf.el("sceneBody").textContent;
+  check("ledger", "failed endgame reaches the Issue 100 ledger with its own Wildcard complication epilogue and cost banner", stat(bf).sceneId === "ch100_s1" && bfBody.includes("ENDING: THE WILDCARD · COMPLICATION") && hasBanner(bf.el("sceneBody"), "wildcard") === 1 && stat(bf).ledger.epilogue.length === egOf("THE WILDCARD").complicationBlocks.length && bfBody.includes("The record of Harness") && bfBody.includes("Complication ending · final roll failed — cost: -10% Nightwing's Bond, -1 HP") && bfBody.includes("the pieces cut you") && !bfBody.includes("before it could break you"), bfBody.slice(0, 220));
+  const bfReload = bootState(stat(bf));
+  check("ledger", "reload keeps the complication ending, cost and epilogue on the ledger", bfReload.state().sceneId === "ch100_s1" && bfReload.el("sceneBody").textContent.includes("ENDING: THE WILDCARD · COMPLICATION") && bfReload.state().ledger.complication === true && bfReload.state().ledger.complicationCost === "-10% Nightwing's Bond, -1 HP" && bfReload.state().ledger.epilogue.length === egOf("THE WILDCARD").complicationBlocks.length && bfReload.el("sceneBody").textContent.includes("the pieces cut you"));
+
+  // All three endings: a fumbled final roll applies its own cost and swaps in its complication epilogue.
+  const COMP_FX = {
+    "THE PARAGON": { trust: -10, hp: -1, line: "-10% League Trust, -1 HP" },
+    "THE WILDCARD": { bond: -10, hp: -1, line: "-10% Nightwing's Bond, -1 HP" },
+    "THE THREAT": { trust: -10, bond: -10, line: "-10% League Trust, -10% Nightwing's Bond" }
+  };
+  const compEpilogues = new Set();
+  for (const e of getSc("ch99_s1").endgames) {
+    const fx = ENDGAME_FX[e.ending], c = COMP_FX[e.ending];
+    const b = seed(Object.assign({}, gateFor[e.ending], { __random: () => 0 }));
+    clickText(b.el("choices"), "Choose " + e.ending);
+    const mid = stat(b);
+    const bt = b.el("beatWrap").textContent;
+    check("ledger", `${e.ending}: fumble applies ending fx plus complication cost`, mid.leagueTrust === 60 + fx.trust + (c.trust || 0) && mid.nightwingBond === 60 + fx.bond + (c.bond || 0) && mid.hp === 9 + (c.hp || 0) && mid.flags.endgame === fx.flag && bt.includes("complication and a cost") && (!c.trust || bt.includes("-10% League Trust")) && (!c.bond || bt.includes("-10% Nightwing's Bond")) && (!c.hp || bt.includes("-1 HP")), J({ trust: mid.leagueTrust, bond: mid.nightwingBond, hp: mid.hp }));
+    continueBeat(b);
+    const s2 = stat(b);
+    check("ledger", `${e.ending}: failed ledger swaps in the complication epilogue`, s2.ledger.complication === true && s2.ledger.complicationCost === c.line && JSON.stringify(s2.ledger.epilogue) === JSON.stringify(e.complicationBlocks) && JSON.stringify(s2.ledger.epilogue) !== JSON.stringify(e.outcomeBlocks) && s2.ledger.epilogue.length === e.complicationBlocks.length && s2.ledger.epilogue.some((x) => x.t === "say" && x.who === "hero"), J({ len: s2.ledger.epilogue.length, comp: s2.ledger.complication }));
+    clickText(b.el("choices"), "Continue — Next Issue");
+    const L = stat(b).ledger;
+    const body = b.el("sceneBody").textContent;
+    compEpilogues.add(JSON.stringify(L.epilogue));
+    check("ledger", `${e.ending}: Issue 100 ledger shows the complication banner, cost and caption`, stat(b).sceneId === "ch100_s1" && body.includes("ENDING: " + e.ending + " · COMPLICATION") && body.includes("Complication ending · final roll failed — cost: " + c.line) && body.includes("Closing Caption:") && body.includes("FIN.") && hasBanner(b.el("sceneBody"), fx.banner) === 1, body.slice(0, 200));
+  }
+  check("ledger", "the three complication epilogues are all different", compEpilogues.size === 3, String(compEpilogues.size));
 
   // Zero-Casualty Run with a clean ledger
   const bc = bootState(mk({ sceneId: "ch99_s1", chapterNum: 99, lockedRing: "Blue", powerTier: 5, entered: {}, leagueTrust: 70, temperament: { Paragon: 3, Pragmatist: 0, Ruthless: 0 }, flags: { origin: "relic" }, secrets: {} }));
@@ -854,7 +999,11 @@ group("flowchart", () => {
   b.el("tabFlow").click();
   const root = b.el("sheetBody");
   const ft = root.textContent;
-  check("flowchart", "Story Flowchart tab opens from the Sheet modal", b.el("sheetTitle").textContent === "Story Flowchart" && ft.includes("ISSUE PROOF · BRANCH MAP") && ft.includes("/ 315 scenes reached") && ft.includes("Story Flowchart ·"), ft.slice(0, 120));
+  const activePr = WP.prologues.find((p) => p.origin === base.profile.origin);
+  const proScenes = activePr ? Object.keys(activePr.scenes).length : 0;
+  const issueScenes = WP.chapters.reduce((n, c) => n + Object.keys(c.scenes).length, 0);
+  const expectedNodes = proScenes + issueScenes;
+  check("flowchart", "Story Flowchart tab opens from the Sheet modal", b.el("sheetTitle").textContent === "Story Flowchart" && ft.includes("ISSUE PROOF · BRANCH MAP") && ft.includes(`/ ${expectedNodes} scenes reached`) && ft.includes("Story Flowchart ·"), ft.slice(0, 120));
   const n1 = nodeFor(root, "ch3_s1"), n2a = nodeFor(root, "ch3_s2a"), n2b = nodeFor(root, "ch3_s2b"), n2 = nodeFor(root, "ch3_s2");
   check("flowchart", "reached nodes render in full color (visited) and the taken choice is highlighted", !!n1 && !!n2a && !!n2 && hasClass(n1, "visited") && hasClass(n2a, "visited") && hasClass(n2, "visited") && countClass(n1, "taken") === 1 && n1.textContent.includes("Stealth / Clean Drop") && n1.textContent.includes("PASS") && n1.textContent.includes("→ Scene 2A"), n1 && n1.textContent.slice(0, 220));
   check("flowchart", "untaken options render dimmed as alternate picks", countClass(n1, "alt") === 2 && n1.textContent.includes("Power-Forward Disruption") && n1.textContent.includes("Alternate pick"), n1 && n1.textContent.slice(0, 240));
@@ -862,7 +1011,11 @@ group("flowchart", () => {
   check("flowchart", "reached 2A branch carries the 2A BRANCH tag and the shared Scene 2 shows the Counter-Offer tag", hasClass(n2a, "branch") && n2a.textContent.includes("2A BRANCH") && !!n2 && n2.textContent.includes("COUNTER-OFFER · Civilian"), n2 && n2.textContent.slice(0, 220));
   const allNodes = walk(root).filter((n) => hasClass(n, "fc-node"));
   const branches = allNodes.filter((n) => hasClass(n, "branch"));
-  check("flowchart", "all 315 nodes render (3 prologue scenes + 312 issue scenes) and 9 issue pairs give 18 branch nodes", allNodes.length === 315 && branches.length === 18 && WP.chapters.filter((c) => c.scenes[c.id + "_s2a"] && c.scenes[c.id + "_s2b"]).length === 9, "nodes=" + allNodes.length + " branches=" + branches.length);
+  const branchPairs = WP.chapters.filter((c) => c.scenes[c.id + "_s2a"] && c.scenes[c.id + "_s2b"]);
+  const legacyBranches = branchPairs.reduce((n, c) => n + 2, 0);
+  const routeVariants = WP.chapters.reduce((n, c) => n + Object.values(c.scenes).filter((sc) => sc.entryVariant).length, 0);
+  const expectedBranches = legacyBranches + routeVariants;
+  check("flowchart", `all ${expectedNodes} nodes render (${proScenes} active prologue scenes + ${issueScenes} issue scenes), 9 issue pairs give ${legacyBranches} branch nodes, and ${routeVariants} entry-route openings add ${expectedBranches - legacyBranches} more`, allNodes.length === expectedNodes && branches.length === expectedBranches && branchPairs.length === 9 && routeVariants === 13, "nodes=" + allNodes.length + " branches=" + branches.length + " expected=" + expectedBranches + " routeVariants=" + routeVariants);
   check("flowchart", "reached Issue 3 shows its title; unreached issues show Undiscovered and hide spoiler titles", ft.includes("Issue 3 · First Night Out") && ft.includes("Issue 2 · Undiscovered") && ft.includes("Issue 4 · Undiscovered") && !ft.includes("Day One at the Loft") && !ft.includes("Static on the Line"), ft.slice(0, 200));
   check("flowchart", "all 3 endings are dimmed and hide spoiler titles before Issue 99 is played", countClass(root, "fc-ending") === 3 && walk(root).filter((n) => hasClass(n, "fc-ending") && hasClass(n, "locked")).length === 3 && ft.includes("Ending A · Undiscovered ending") && ft.includes("Ending B · Undiscovered ending") && ft.includes("Ending C · Undiscovered ending") && !ft.includes("THE PARAGON") && !ft.includes("THE WILDCARD") && !ft.includes("THE THREAT"), ft.slice(0, 120));
   const ch100n = nodeFor(root, "ch100_s1");
@@ -892,6 +1045,78 @@ group("flowchart", () => {
   check("flowchart", "chosen ending unlocks in color while the other two stay hidden", walk(r99).filter((n) => hasClass(n, "fc-ending") && hasClass(n, "unlocked")).length === 1 && walk(r99).filter((n) => hasClass(n, "fc-ending") && hasClass(n, "locked")).length === 2 && ft99.includes("Ending A · THE PARAGON") && ft99.includes("Clean landing") && ft99.includes("Ending B · Undiscovered ending") && ft99.includes("Ending C · Undiscovered ending") && !ft99.includes("THE WILDCARD") && !ft99.includes("THE THREAT"), ft99.slice(0, 200));
   const n99 = nodeFor(r99, "ch99_s1"), n100 = nodeFor(r99, "ch100_s1");
   check("flowchart", "Issue 99 node shows the taken ending choice and the Issue 100 node is reached as Final Ledger", !!n99 && n99.textContent.includes("THE PARAGON") && countClass(n99, "taken") === 1 && n99.textContent.includes("→ Scene 2") && !!n100 && hasClass(n100, "visited") && n100.textContent.includes("Final Ledger") && !n100.textContent.includes("Undiscovered"), n99 && n99.textContent.slice(0, 220));
+});
+
+// ---------- post-Issue-11 entry routes driven by prior choices ----------
+group("routes", () => {
+  const finalSceneFor = (chNum) => {
+    const ch = WP.chapters.find((c) => c.num === chNum);
+    const re = new RegExp(`^ch${chNum}_s(\\d+)$`);
+    const nums = Object.keys(ch.scenes).map((k) => { const m = re.exec(k); return m ? Number(m[1]) : 0; }).filter((n) => n > 0).sort((a, b) => a - b);
+    return `ch${chNum}_s${nums[nums.length - 1]}`;
+  };
+  const advanceWithFlags = (prevNum, flags) => {
+    const b = bootState(mk({ sceneId: finalSceneFor(prevNum), chapterNum: prevNum, entered: {}, flags: Object.assign({ origin: "relic" }, flags || {}) }));
+    b.setRandom(() => 0.999);
+    const btns = rawButtons(b.el("choices"));
+    const pick = btns.find((x) => !x.disabled);
+    if (!pick) throw new Error("no enabled option at " + finalSceneFor(prevNum));
+    pick.click();
+    continueBeat(b);
+    return b;
+  };
+
+  let b = advanceWithFlags(18, {});
+  check("routes", "without the Gordon ledger choice, Issue 18 still ends on the base Issue 19 opening", stat(b).sceneId === "ch19_s1" && stat(b).chapterNum === 19, J({ scene: stat(b).sceneId, ch: stat(b).chapterNum }));
+
+  const bat = advanceWithFlags(18, { ch18_ledger_route: "batman" });
+  check("routes", "the Batman ledger choice keeps the base Issue 19 opening", stat(bat).sceneId === "ch19_s1", stat(bat).sceneId);
+
+  b = advanceWithFlags(18, { ch18_ledger_route: "gordon" });
+  let s = stat(b);
+  const body19 = b.el("sceneBody").textContent;
+  check("routes", "ch18_ledger_route=gordon changes the Issue 19 path to Scene 1B (Gordon's Sweep)", s.sceneId === "ch19_s1b" && s.chapterNum === 19 && s.entered.ch19_s1b === true && !s.entered.ch19_s1 && body19.includes("leaked judicial ledger from Issue 18") && b.el("choices").textContent.includes("Handle the Red Hood before the sweep closes") && buttons(b.el("choices")).length === 2 && !!findButton(b.el("improvWrap"), "Table-Talk / Improv Slot"), body19.slice(0, 180) + " || " + b.el("choices").textContent.slice(0, 160));
+  b.el("btnSheet").click();
+  b.el("tabFlow").click();
+  const flowRoot = b.el("sheetBody");
+  const routeNode = walk(flowRoot).find((n) => n.attrs && n.attrs["data-scene"] === "ch19_s1b");
+  const baseNode = walk(flowRoot).find((n) => n.attrs && n.attrs["data-scene"] === "ch19_s1");
+  const otherRoute = walk(flowRoot).find((n) => n.attrs && n.attrs["data-scene"] === "ch13_s1b");
+  check("routes", "flowchart marks the taken route variant visited with a 1B ROUTE tag and shows the skipped base opening as locked", !!routeNode && routeNode.className.includes("visited") && routeNode.className.includes("branch") && routeNode.textContent.includes("1B ROUTE") && !!baseNode && baseNode.className.includes("locked") && baseNode.textContent.includes("Not reached on this path."), (routeNode && routeNode.textContent.slice(0, 160)) + " || " + (baseNode && baseNode.textContent.slice(0, 100)));
+  check("routes", "an untaken route variant appears as a dimmed alternate branch in the flowchart", !!otherRoute && otherRoute.className.includes("locked") && otherRoute.className.includes("branch") && otherRoute.textContent.includes("1B ROUTE") && otherRoute.textContent.includes("Alternate branch — not taken this run."), otherRoute && otherRoute.textContent.slice(0, 160));
+  b.el("btnCloseSheet").click();
+  b.setRandom(() => 0.999);
+  clickText(b.el("choices"), "Cut Off His Rooftop Exit");
+  continueBeat(b);
+  check("routes", "a Scene 1B route option continues into the normal Issue 19 Scene 2", stat(b).sceneId === "ch19_s2", stat(b).sceneId);
+
+  b = advanceWithFlags(12, { ch12_gang_tax: true });
+  check("routes", "ch12_gang_tax=true opens Issue 13 at Scene 1B (The Split Block)", stat(b).sceneId === "ch13_s1b" && b.el("sceneBody").textContent.includes("The crews who split the block in Issue 12"), stat(b).sceneId);
+  b = advanceWithFlags(24, { ch24_signal_sent: true });
+  check("routes", "ch24_signal_sent=true opens Issue 25 at Scene 1B (The Ping Answered)", stat(b).sceneId === "ch25_s1b" && b.el("sceneBody").textContent.includes("deep-space signal from Issue 24 was answered"), stat(b).sceneId);
+  b = advanceWithFlags(29, { ch29_vote: "suspend" });
+  check("routes", "ch29_vote=suspend opens Issue 30 at Scene 1B (The Vacant Chair)", stat(b).sceneId === "ch30_s1b" && b.el("sceneBody").textContent.includes("With Bruce suspended after the Issue 29 vote"), stat(b).sceneId);
+  b = advanceWithFlags(34, { ch29_vote: "suspend" });
+  check("routes", "the suspend choice persists to open Issue 35 at Scene 1B (The Empty Seat)", stat(b).sceneId === "ch35_s1b" && b.el("sceneBody").textContent.includes("Bruce is still suspended after the Issue 29 vote"), stat(b).sceneId);
+  b = advanceWithFlags(44, { ch44_posture: "relief" });
+  check("routes", "ch44_posture=relief opens Issue 45 at Scene 1B (Evac Lanes Open)", stat(b).sceneId === "ch45_s1b" && b.el("sceneBody").textContent.includes("relief-first line you chose in Issue 44"), stat(b).sceneId);
+  b = advanceWithFlags(49, { ch49_yellow_tagged: true });
+  check("routes", "ch49_yellow_tagged=true opens Issue 50 at Scene 1B (Tagged in Yellow)", stat(b).sceneId === "ch50_s1b" && b.el("sceneBody").textContent.includes("yellow tag from the Coast City runway"), stat(b).sceneId);
+  b = advanceWithFlags(60, { ch60_fate_heeded: true });
+  check("routes", "ch60_fate_heeded=true opens Issue 61 at Scene 1B (Fate's Beacon)", stat(b).sceneId === "ch61_s1b" && b.el("sceneBody").textContent.includes("heeded Fate's warning in Issue 60"), stat(b).sceneId);
+  b = advanceWithFlags(65, { ch65_scar_active: true });
+  s = stat(b);
+  check("routes", "ch65_scar_active=true opens Issue 66 at Scene 1B and still grants the Tier 5 milestone", s.sceneId === "ch66_s1b" && s.powerTier === 5 && b.el("sceneBody").textContent.includes("amber omega scar from Issue 65"), J({ scene: s.sceneId, tier: s.powerTier }));
+  b = advanceWithFlags(80, { ch80_omega_loose: true });
+  check("routes", "ch80_omega_loose=true opens Issue 81 at Scene 1B (The Fed Rift)", stat(b).sceneId === "ch81_s1b" && b.el("sceneBody").textContent.includes("splinter pulse that escaped the Anti-Life Engine in Issue 80"), stat(b).sceneId);
+  b = advanceWithFlags(85, { ch85_stance: "wildcard" });
+  check("routes", "ch85_stance=wildcard opens Issue 86 at Scene 1B (Break the Logic)", stat(b).sceneId === "ch86_s1b" && b.el("sceneBody").textContent.includes("Wildcard path you chose in Issue 85"), stat(b).sceneId);
+  b = advanceWithFlags(85, { ch85_stance: "threat" });
+  check("routes", "ch85_stance=threat opens Issue 86 at Scene 1C (Hit the Beacon First)", stat(b).sceneId === "ch86_s1c" && b.el("sceneBody").textContent.includes("Threat path you chose in Issue 85"), stat(b).sceneId);
+  b = advanceWithFlags(85, { ch85_stance: "paragon" });
+  check("routes", "ch85_stance=paragon keeps the base Issue 86 Scene 1 opening", stat(b).sceneId === "ch86_s1" && b.el("sceneBody").textContent.includes("Keep the evac lanes open first"), stat(b).sceneId);
+  b = advanceWithFlags(93, { ch93_link_cut: true });
+  check("routes", "ch93_link_cut=true opens Issue 94 at Scene 1B (Inside the Blind)", stat(b).sceneId === "ch94_s1b" && b.el("sceneBody").textContent.includes("psychic bridge went dark behind you in Issue 93"), stat(b).sceneId);
 });
 
 // ---------- report ----------

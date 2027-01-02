@@ -19,6 +19,22 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC_PATH = os.path.join(ROOT, "design-doc.txt")
 OUT_DIR = os.path.join(ROOT, "data")
+ART_DIR = os.path.join(ROOT, "art")
+
+# Chapter-level art fallback for issues with no scene art. Each base must exist as art/<base>.jpg or .png.
+CHAPTER_ART_FALLBACK = {
+    4: "ch5_s1", 13: "ch12_s1", 17: "ch17", 23: "ch21_s1", 24: "ch34_s1",
+    30: "ch31_s1", 36: "ch50_s1", 37: "ch28_s1", 38: "ch64_s1", 39: "ch25_s1",
+    40: "ch41_s1", 42: "ch64_s1", 43: "ch48_s1", 44: "ch29_s1", 45: "ch29_s1",
+    46: "ch84_s1", 51: "ch56_s1", 52: "ch71_s1", 53: "ch47_s1", 54: "ch33_s2",
+    55: "ch84_s1", 57: "ch58_s1", 60: "ch29_s1", 62: "ch61_s1", 65: "ch64_s1",
+    67: "ch94_s1", 68: "ch66_s1", 69: "ch29_s1", 70: "ch71_s1", 72: "ch41_s1",
+    73: "ch63_s1", 74: "ch64_s1", 75: "ch41_s1", 76: "ch94_s1", 77: "ch80_s1",
+    78: "ch94_s1", 79: "ch80_s1", 81: "ch41_s1", 82: "ch64_s1", 83: "ch47_s1",
+    85: "ch29_s1", 86: "ch64_s1", 87: "ch94_s1", 88: "ch84_s1", 89: "ch63_s1",
+    90: "ch41_s1", 91: "ch29_s1", 92: "ch80_s1", 93: "ch71_s1", 95: "ch80_s1",
+    96: "ch80_s1", 97: "ch94_s1", 98: "ch94_s1",
+}
 
 STATS = ["Impact", "Reflex", "Resilience", "Tactics", "Composure", "Clout"]
 
@@ -30,6 +46,7 @@ ORIGIN_MAP = {
 
 SPEAKERS = [
     ("Nightwing", "nightwing", "NW"), ("Dick", "nightwing", "NW"),
+    ("Hero", "hero", "YOU"),
     ("Batman", "batman", "BM"), ("Bruce", "batman", "BM"),
     ("Alfred", "alfred", "AL"),
     ("Superman", "superman", "SK"), ("Clark", "superman", "SK"),
@@ -288,7 +305,7 @@ def trailing_paren(text):
     return None
 
 
-ARROW_RE = re.compile(r"\s*→\s*(?:[A-Za-z]+\s*:\s*)?(?:unlocks?\s+)?Scene\s+(\d+[AB]?)")
+ARROW_RE = re.compile(r"\s*→\s*(?:[A-Za-z]+\s*:\s*)?(?:unlocks?\s+)?Scene\s+(\d+[A-C]?)")
 
 
 def extract_target(text):
@@ -376,6 +393,83 @@ def fix_case(text):
     if t and t[0].islower():
         t = t[0].upper() + t[1:]
     return t
+
+
+MIXED_BRANCH_FLAGS = {
+    "ch5_vault_route", "vol1_finale_route", "ch18_ledger_route",
+    "ch29_vote", "ch44_posture", "ch85_stance",
+}
+
+
+def weaker_fx(success_fx):
+    """Return a weaker version of a success fx for a mixed/partial result."""
+    fx = success_fx or {}
+    flags = fx.get("flags") or {}
+    keep_flags = {k: v for k, v in flags.items() if k in MIXED_BRANCH_FLAGS}
+    numeric = {}
+    for k in ("trust", "bond", "hp"):
+        v = fx.get(k)
+        if isinstance(v, (int, float)) and v:
+            numeric[k] = v
+    for k in ("lantern", "temper"):
+        for color, v in (fx.get(k) or {}).items():
+            if isinstance(v, (int, float)) and v:
+                numeric[(k, color)] = v
+    if not numeric:
+        return {"trust": -1}
+
+    def pack(values):
+        out = {}
+        for key, v in values.items():
+            if isinstance(key, tuple):
+                out.setdefault(key[0], {})[key[1]] = v
+            else:
+                out[key] = v
+        if keep_flags:
+            out["flags"] = dict(keep_flags)
+        return out
+
+    halved = {}
+    for key, v in numeric.items():
+        nv = v // 2 if v > 0 else v
+        if nv:
+            halved[key] = nv
+    if halved:
+        out = pack(halved)
+    elif any(k not in keep_flags for k in flags):
+        # No meter gain halves to a full point: keep the meters but drop intel flags.
+        out = pack(numeric)
+    else:
+        # Single smallest meter effect only, so the result is still weaker than success.
+        first = next(iter(numeric))
+        out = pack({first: 1})
+    if out == fx:
+        out = {"trust": -1}
+    return out
+
+
+def complete_mixed_outcomes(prologues, chapters):
+    """Finalize the authored Mixed text for checks without a fail branch."""
+    for container in list(prologues) + list(chapters):
+        for sid, node in (container.get("scenes") or {}).items():
+            for opt in node.get("options", []):
+                if not opt.get("check"):
+                    opt.pop("mixed", None)
+                    continue
+                if opt.get("fail"):
+                    opt.pop("mixed", None)
+                    continue
+                success = opt.get("success") or {}
+                mixed = opt.get("mixed")
+                if not isinstance(mixed, dict) or not str(mixed.get("text") or "").strip():
+                    warn(f"[{sid}] option #{opt.get('n')} \"{opt.get('label', '')}\": check has no fail branch and no authored Mixed text")
+                    opt.pop("mixed", None)
+                    continue
+                mixed["text"] = fix_case(strip_mech(str(mixed.get("text") or "")))
+                if not mixed.get("fx"):
+                    mixed["fx"] = weaker_fx(success.get("fx"))
+                if not mixed.get("next"):
+                    mixed["next"] = success.get("next")
 
 
 ARCH_TOKENS = [
@@ -487,6 +581,8 @@ def speaker_lookup_line(s):
         return None
     slug, code, _ = info
     name = base + (m.group(2) or "")
+    if slug == "hero":
+        name = "{hero}"
     return name, slug, code, m.group(3).strip()
 
 
@@ -531,6 +627,19 @@ def parse_condition(raw):
     m = re.match(r"^Origin\s*=\s*(Alien Relic|Lab Accident|Metagene)$", raw)
     if m:
         return {"origin": m.group(1)}
+    m = re.match(r"^(?:Locked\s+)?Ring\s*=\s*(Green|Blue|Yellow|Red|Indigo|Orange|Violet)$", raw, re.I)
+    if m:
+        return {"ring": m.group(1).capitalize()}
+    m = re.match(r"^(?:Nightwing'?s?\s+)?Bond\s*(>=|<=|>|<)\s*(\d+)$", raw, re.I)
+    if m:
+        op, n = m.group(1), int(m.group(2))
+        if op == ">=":
+            return {"bondMin": n}
+        if op == ">":
+            return {"bondMin": n + 1}
+        if op == "<=":
+            return {"bondMax": n}
+        return {"bondMax": n - 1}
     # "Issue 3 Reported Cleanly" / "Issue 7 Scene 2 Clean" / "Issue 8 Scene 2 Clean"
     if re.match(r"^Issue\s*3\s+Reported\s+Cleanly$", raw, re.I):
         return {"notSecret": "ch3_hid_flicker"}
@@ -907,7 +1016,7 @@ def parse_option_region(opt_lines, ctx):
             parsed = parse_option_main(body, ctx)
             parsed["n"] = int(m.group(1))
             parsed["subs"] = []
-            cur = {"raw": parsed, "sub_success": None, "sub_fail": None, "sub_outcome": None, "extra": []}
+            cur = {"raw": parsed, "sub_success": None, "sub_fail": None, "sub_mixed": None, "sub_outcome": None, "extra": []}
             continue
         # sub-bullet
         m = re.match(r"^\s*\*\s+(.*)$", raw)
@@ -924,7 +1033,7 @@ def parse_option_region(opt_lines, ctx):
                 cur.setdefault("conds", []).append({"when": cond_when, "text": fix_case(strip_mech(cond_rest)), "fx": cond_fx,
                                                      "target": extract_target(cond_rest)})
                 continue
-            mm = re.match(r"^(Success|Fail|Outcome)\b([^:]*):\s*(.*)$", body)
+            mm = re.match(r"^(Success|Fail|Outcome|Mixed|Partial)\b([^:]*):\s*(.*)$", body)
             if mm:
                 kind = mm.group(1).lower()
                 qual = mm.group(2).strip()
@@ -935,9 +1044,12 @@ def parse_option_region(opt_lines, ctx):
                 elif kind == "success":
                     cur["sub_success"] = rest
                     in_arch_mode = "success"
-                else:
+                elif kind == "fail":
                     cur["sub_fail"] = rest
                     in_arch_mode = "fail"
+                else:
+                    cur["sub_mixed"] = rest
+                    in_arch_mode = None
                 continue
             # dialogue reply
             mr = REPLY_PREFIX_RE.match(body)
@@ -989,6 +1101,7 @@ def parse_option_region(opt_lines, ctx):
         p = o["raw"]
         success = None
         fail = None
+        mixed = None
         target = p.get("target") or ((o.get("reply") or {}).get("target"))
         desc_fx = p.get("desc_fx") or {}
         arch_desc = p.get("arch")
@@ -1023,6 +1136,8 @@ def parse_option_region(opt_lines, ctx):
             fail = outcome_from_text(o["sub_fail"], ctx)
             if re.search(r"Counter-Offer", o["sub_fail"], re.I):
                 fail["offer"] = True
+        if o.get("sub_mixed") is not None:
+            mixed = outcome_from_text(o["sub_mixed"], ctx)
         if o.get("conds"):
             if success is None:
                 success = {"text": "", "fx": {}}
@@ -1082,6 +1197,8 @@ def parse_option_region(opt_lines, ctx):
             "fail": fail,
             "n": len(out_options) + 1,
         }
+        if mixed is not None:
+            opt["mixed"] = mixed
         out_options.append(opt)
     return out_options, improv, post
 
@@ -1223,7 +1340,7 @@ def split_scenes(body):
         s = raw.strip()
         if not s or is_sep(s):
             continue
-        m = re.match(r"^Scene\s+(\d+[AB]?)\s+—\s+(.+)$", s)
+        m = re.match(r"^Scene\s+(\d+[A-C]?)\s+—\s+(.+)$", s)
         if m:
             numtok = m.group(1)
             rest = m.group(2).strip()
@@ -1332,7 +1449,7 @@ def parse_prologues(body):
             node = scenes[sid]
             nxt = f"{pr_id}_{nums[idx + 1]}" if idx + 1 < len(nums) else "ch2_s1"
             for o in node.get("options", []):
-                for kind in ("success", "fail"):
+                for kind in ("success", "fail", "mixed"):
                     oc = o.get(kind)
                     if oc:
                         oc["next"] = nxt
@@ -1396,7 +1513,7 @@ def parse_endgames(lines1, ctx):
             "desc": fix_case(desc), "requirement": req,
             "check": check, "kind": "endgame",
             "success": {"fx": fx, "next": "ch99_s2"},
-            "fail": None, "outcomeBlocks": [],
+            "fail": None, "outcomeBlocks": [], "complicationBlocks": [], "complicationFx": {},
         })
     return endgames, improv
 
@@ -1410,32 +1527,54 @@ def parse_epilogue_endings(lines100, ctx):
             continue
         m = re.match(r'^Ending\s+([ABC])\s+—\s+(THE PARAGON|THE WILDCARD|THE THREAT)\s+\(If endgame\s*=\s*"\w+"\)\s*$', s)
         if m:
-            cur = {"letter": m.group(1), "ending": m.group(2), "lines": []}
-            endings[m.group(2)] = cur
+            cur = {"letter": m.group(1), "ending": m.group(2), "variant": "clean", "lines": [], "fx": {}}
+            endings.setdefault(m.group(2), {})["clean"] = cur
+            continue
+        mc = re.match(r'^Ending\s+([ABC])\s+—\s+(THE PARAGON|THE WILDCARD|THE THREAT)\s+·\s+Complication\s+\(If endgame\s*=\s*"\w+"\s+and the final roll failed\)\s*$', s)
+        if mc:
+            cur = {"letter": mc.group(1), "ending": mc.group(2), "variant": "complication", "lines": [], "fx": {}}
+            endings.setdefault(mc.group(2), {})["complication"] = cur
             continue
         if re.match(r"^Campaign Complete\b", s):
             cur = None
             continue
         if cur is not None:
+            mfx = re.match(r"^\(Complication Cost:\s*(.*?)\)\s*$", s)
+            if mfx:
+                cur["fx"] = parse_fx(mfx.group(1))
+                continue
             cur["lines"].append(raw)
     out = {}
-    for name, e in endings.items():
-        blocks = []
-        for raw in e["lines"]:
-            s = raw.strip()
-            if not s or is_sep(s):
+    for name, pack in endings.items():
+        res = {"clean": [], "complication": [], "complicationFx": {}}
+        for variant in ("clean", "complication"):
+            e = pack.get(variant)
+            if not e:
                 continue
-            m = re.match(r"^\(Closing Caption:\s*(.*)\)\s*$", s)
-            if m:
-                blocks.append({"t": "text", "kind": "epilogue", "text": "Closing Caption: " + m.group(1).strip()})
-                continue
-            parsed = parse_say_line(raw, ctx)
-            if parsed:
-                blk, _ = parsed
-                blocks.append(blk)
-                continue
-            blocks.append({"t": "text", "text": s})
-        out[name] = blocks
+            blocks = []
+            for raw in e["lines"]:
+                s = raw.strip()
+                if not s or is_sep(s):
+                    continue
+                m = re.match(r"^\(Closing Caption:\s*(.*)\)\s*$", s)
+                if m:
+                    blocks.append({"t": "text", "kind": "epilogue", "text": "Closing Caption: " + m.group(1).strip()})
+                    continue
+                mq = re.match(r"^\*\s*\[If ([^\]]+)\]:\s*(.*)$", s)
+                if mq:
+                    when = parse_condition(mq.group(1).strip())
+                    blocks.append({"t": "text", "when": when, "text": strip_mech(mq.group(2).strip())})
+                    continue
+                parsed = parse_say_line(raw, ctx)
+                if parsed:
+                    blk, _ = parsed
+                    blocks.append(blk)
+                    continue
+                blocks.append({"t": "text", "text": s})
+            res[variant] = blocks
+            if variant == "complication":
+                res["complicationFx"] = e["fx"]
+        out[name] = res
     return out
 
 
@@ -1465,16 +1604,30 @@ def resolve_target(ch, tok, present):
 
 
 def default_next(ch, num, present):
-    s = lambda n: scene_key(ch, n)
-    if num == "1":
-        return s("2") if "2" in present else None
-    if num in ("2A", "2B"):
-        return s("2") if "2" in present else (s("3") if "3" in present else None)
-    if num == "2":
-        return s("3") if "3" in present else "__next__"
-    if num == "3":
+    """Return the next scene id in this chapter, for any 1..N scene layout."""
+    def base(tok):
+        m = re.match(r"^(\d+)([A-C])?$", str(tok).upper())
+        return (int(m.group(1)), m.group(2) or "") if m else None
+
+    present_map = {str(x).upper(): str(x) for x in present if str(x)}
+    info = base(num)
+    if not info:
+        return None
+    n, letter = info
+    if n == 2 and letter and str(n) in present_map:
+        return scene_key(ch, present_map[str(n)])
+    candidates = []
+    for tok_u, tok_raw in present_map.items():
+        bi = base(tok_u)
+        if not bi:
+            continue
+        bn, bl = bi
+        if bn > n:
+            candidates.append((bn, 0 if not bl else 1 if bl == "A" else 2, tok_raw))
+    if not candidates:
         return "__next__"
-    return None
+    candidates.sort()
+    return scene_key(ch, candidates[0][2])
 
 
 RING_DATA = {
@@ -1496,12 +1649,42 @@ RING_DATA = {
 }
 
 
+ROUTE_LINE_RE = re.compile(
+    r'^Route\s+[—–-]\s*If\s+([A-Za-z][A-Za-z0-9_]*)\s*=\s*(true|false|"[^"]+")\s*:\s*enter at Scene\s+(\d+[A-Za-z]?)\.?$',
+    re.I,
+)
+
+
+def parse_route_line(raw, chnum):
+    m = ROUTE_LINE_RE.match((raw or "").strip())
+    if not m:
+        return None
+    flag, val, tok = m.group(1), m.group(2), m.group(3)
+    if val == "true":
+        when = {"flag": flag}
+    elif val == "false":
+        when = {"notFlag": flag}
+    else:
+        when = {"flag": flag, "eq": val.strip('"')}
+    return {"when": when, "scene": scene_key(chnum, tok), "text": raw.strip()}
+
+
 def parse_chapter(num, section, heading_rest, body):
     title, place = parse_heading(heading_rest)
     ctx = f"issue{num}"
 
     summary, segs = split_scenes(body)
-    summary_text = " ".join(s.strip() for s in summary if s.strip() and not is_sep(s))
+    route_specs = []
+    summary_lines = []
+    for s in summary:
+        if not s.strip() or is_sep(s):
+            continue
+        route = parse_route_line(s, num)
+        if route:
+            route_specs.append(route)
+        else:
+            summary_lines.append(s.strip())
+    summary_text = " ".join(summary_lines)
 
     scenes = {}
     present = set(s["num"] for s in segs if s["kind"] == "scene")
@@ -1542,6 +1725,18 @@ def parse_chapter(num, section, heading_rest, body):
             node = parse_shared2(num, seg, f"{ctx} shared2")
             scenes[node["id"]] = node
 
+    entry_routes = []
+    for route in route_specs:
+        sid = route["scene"]
+        if sid not in scenes:
+            warn(f"Issue {num}: entry route targets missing scene {sid}")
+            continue
+        if sid == scene_key(num, "1"):
+            warn(f"Issue {num}: entry route must target an alternate opening scene, not Scene 1")
+            continue
+        scenes[sid]["entryVariant"] = True
+        entry_routes.append({"when": route["when"], "scene": sid})
+
     # Issues whose Scene 1 is a talk/dialogue lane with no written Fail bullet still branch to
     # Scene 2B on a rough roll: synthesize that fail route so the 2B ("Rough Scene 1") scene is reachable.
     if "2a" in present or "2A" in present:
@@ -1559,7 +1754,7 @@ def parse_chapter(num, section, heading_rest, body):
         numtok = node["num"]
         is_shared2 = node.get("isShared2", False)
         for o in node.get("options", []):
-            for kind in ("success", "fail"):
+            for kind in ("success", "fail", "mixed"):
                 oc = o.get(kind)
                 if not oc:
                     continue
@@ -1586,15 +1781,19 @@ def parse_chapter(num, section, heading_rest, body):
     if num == RING_ISSUE and "ch49_s2" in scenes:
         scenes["ch49_s2"]["ring"] = RING_DATA
 
-    # tier milestones
-    if num in TIER_AT and f"ch{num}_s1" in scenes:
-        scenes[f"ch{num}_s1"]["onEnter"] = {"tier": TIER_AT[num]}
+    # tier milestones (base Scene 1 and any alternate entry-route openings)
+    if num in TIER_AT:
+        for sid, sc in scenes.items():
+            if sid == f"ch{num}_s1" or sc.get("entryVariant"):
+                sc["onEnter"] = {"tier": TIER_AT[num]}
 
     chap = {
         "id": f"ch{num}", "num": num, "section": section, "title": title, "place": place,
         "subtitle": heading_rest, "summary": summary_text, "start": f"ch{num}_s1",
         "scenes": scenes, "next": None,
     }
+    if entry_routes:
+        chap["entryRoutes"] = entry_routes
     return chap, None
 
 
@@ -1655,7 +1854,7 @@ def build_flag_meta(prologues, chapters):
 
     for chnum, sc in all_chaps:
         for o in sc.get("options", []) + sc.get("endgames", []):
-            for kind in ("success", "fail"):
+            for kind in ("success", "fail", "mixed"):
                 oc = o.get(kind)
                 if not oc:
                     continue
@@ -1717,9 +1916,16 @@ def main():
     endings = parse_epilogue_endings(bodies.get(EPILOGUE_ISSUE, []), "issue100")
     if endgames99:
         for e in endgames99:
-            e["outcomeBlocks"] = endings.get(e["ending"], [])
+            pack = endings.get(e["ending"], {})
+            e["outcomeBlocks"] = pack.get("clean", [])
+            e["complicationBlocks"] = pack.get("complication", [])
+            e["complicationFx"] = pack.get("complicationFx", {})
             if not e["outcomeBlocks"]:
                 warn(f"No epilogue blocks found for {e['ending']}")
+            if not e["complicationBlocks"]:
+                warn(f"No complication epilogue blocks found for {e['ending']}")
+            if not e["complicationFx"]:
+                warn(f"No complication cost found for {e['ending']}")
 
     # Issue 100 chapter (final ledger)
     ep_mark = next((m for m in marks if m[2] == EPILOGUE_ISSUE), None)
@@ -1741,10 +1947,26 @@ def main():
     chapters.append(ch100)
     chapters.sort(key=lambda c: c["num"])
 
+    # Chapter-level art fallback: mapped for blank issues, else the issue's first available scene art.
+    for ch in chapters:
+        if ch["num"] == EPILOGUE_ISSUE:
+            continue
+        base = CHAPTER_ART_FALLBACK.get(ch["num"])
+        if not base:
+            for sid in sorted(ch["scenes"].keys()):
+                if any(os.path.exists(os.path.join(ART_DIR, sid + ext)) for ext in (".png", ".jpg")):
+                    base = sid
+                    break
+        if base and any(os.path.exists(os.path.join(ART_DIR, base + ext)) for ext in (".png", ".jpg")):
+            ch["art"] = base
+        else:
+            warn(f"Issue {ch['num']}: no chapter art fallback found ({base})")
+
     # Attach chapter-level next links (2 -> 3 ... -> 100 -> __ledger__)
     for idx, chap in enumerate(chapters):
         chap["next"] = chapters[idx + 1]["start"] if idx + 1 < len(chapters) else "__ledger__"
 
+    complete_mixed_outcomes(prologues, chapters)
     # ---- validation / repair of next pointers ----
     ids = set()
     for ch in chapters:
@@ -1776,16 +1998,16 @@ def main():
             for o in sc.get("options", []):
                 if not o.get("label"):
                     warn(f"{sid}: option missing label")
-                for kind in ("success", "fail"):
+                for kind in ("success", "fail", "mixed"):
                     oc = o.get(kind)
-                    if kind == "fail" and oc is None:
+                    if kind in ("fail", "mixed") and oc is None:
                         continue
                     if not oc:
                         warn(f"{sid} option {o.get('label')}: missing {kind}")
                         continue
                     if "next" not in oc or oc.get("next") is None:
                         # fall back to the other outcome or default next
-                        other = o.get("success") if kind == "fail" else None
+                        other = o.get("success") if kind in ("fail", "mixed") else None
                         oc["next"] = (other or {}).get("next") or sc.get("autoNext") or default_next(ch["num"], sc["num"], set(s["num"] for s in ch["scenes"].values()))
                         if oc["next"] is None:
                             warn(f"{sid} option {o.get('label')} {kind}: no next")
@@ -1811,6 +2033,10 @@ def main():
                 for e in sc["endgames"]:
                     if not e.get("outcomeBlocks"):
                         warn(f"{sid}: endgame {e.get('ending')} missing outcomeBlocks")
+                    if not e.get("complicationBlocks"):
+                        warn(f"{sid}: endgame {e.get('ending')} missing complicationBlocks")
+                    if not e.get("complicationFx"):
+                        warn(f"{sid}: endgame {e.get('ending')} missing complicationFx")
                     check_target(e["success"].get("next") or "__ledger__", f"{sid} endgame {e.get('ending')}", ch["num"])
             has_opts = bool(sc.get("options") or sc.get("endgames"))
             if not has_opts and not sc.get("autoNext") and not sc.get("ledger"):
